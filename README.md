@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/NickCrews/airbnb-dlp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/NickCrews/airbnb-dlp/actions/workflows/ci.yml?query=branch%3Amain)
 [![Live check against airbnb.com, every 4 hours](https://github.com/NickCrews/airbnb-dlp/actions/workflows/live-check.yml/badge.svg?event=schedule)](https://github.com/NickCrews/airbnb-dlp/actions/workflows/live-check.yml?query=event%3Aschedule)
+![Timestamp of last run of the live check](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FNickCrews%2Fairbnb-dlp%2Factions%2Fworkflows%2F432093677%2Fruns%3Fstatus%3Dcompleted%26per_page%3D1&query=%24.workflow_runs%5B0%5D.run_started_at&logo=github&label=last%20checked&link=https%3A%2F%2Fgithub.com%2FNickCrews%2Fairbnb-dlp%2Factions%2Fworkflows%2Flive-check.yml)
 [![Repair-loop drill](https://github.com/NickCrews/airbnb-dlp/actions/workflows/drill.yml/badge.svg)](https://github.com/NickCrews/airbnb-dlp/actions/workflows/drill.yml)
 
 Airbnb client in typescript: search results, listing details, availability calendars, price quotes and reviews.
