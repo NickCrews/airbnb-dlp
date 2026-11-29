@@ -25,7 +25,8 @@ export const OBSERVATIONS = new URL('../../research/rate-limit/observations.json
 export interface Observation extends WindowCounts {
   name: string;
   run: string;
-  kind: 'experiment' | 'client' | 'fixed pace';
+  /** `unusable`: the IP address was refused before the experiment sent anything; it has no counts. */
+  kind: 'experiment' | 'client' | 'fixed pace' | 'unusable';
   plan: Plan | null;
   requests: number;
   seconds: number;
@@ -115,7 +116,10 @@ function main(): void {
   const added: Observation[] = [];
   for (const entry of readdirSync(dir).sort()) {
     const d = join(dir, entry);
-    if (existsSync(join(d, 'findings.json'))) {
+    if (existsSync(join(d, 'unusable.json'))) {
+      const u = readJson<{ name: string; plan: Plan; unusable: Record<string, unknown> }>(join(d, 'unusable.json'));
+      added.push({ name: u.name, run, kind: 'unusable', plan: u.plan, requests: 0, seconds: 0, refusal: null, clearedAfterSeconds: null, refusedStillAfterSeconds: null, note: `refused before the plan started: ${JSON.stringify(u.unusable)}`, maxAccepted: {}, atRefusal: null });
+    } else if (existsSync(join(d, 'findings.json'))) {
       const sends = existsSync(join(d, 'sends.ndjson')) ? ndjson<Send>(join(d, 'sends.ndjson')) : null;
       added.push(fromFindings(readJson<Findings | OldFindings>(join(d, 'findings.json')), sends, run, entry));
     } else if (existsSync(join(d, 'trace.ndjson'))) {

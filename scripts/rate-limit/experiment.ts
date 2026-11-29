@@ -17,7 +17,9 @@
  * e.g. {"name":"burst80-wait10","phases":[{"rps":20,"requests":80},{"waitSeconds":10},{"rps":20}]}
  *
  * Listing ids come from the search fixtures, so only the homepage (for the
- * API key) is sent before the plan starts.
+ * API key) and one listing request are sent before the plan starts. If either
+ * is refused, the IP address came to the runner already refused: the
+ * experiment writes unusable.json instead of findings and exits with code 1.
  *
  * --out  default .rate-limit/<name>. Writes sends.ndjson (every request:
  *        ms since the first, status), findings.json, summary.md and
@@ -104,7 +106,25 @@ async function main(): Promise<void> {
   }
 
   const ids = await fixtureIds();
-  const key = parseApiKey((await send(transport, homepage(), null)).body);
+  // An IP address can come to the runner already refused. Check before the plan
+  // starts, so the experiment measures only its own requests.
+  const home = await send(transport, homepage(), 'before the plan: homepage');
+  let key: string | null = null;
+  try {
+    key = parseApiKey(home.body);
+  } catch {
+    // Recorded below.
+  }
+  const preflight = key ? await send(transport, listing(ids[0]!, key), 'before the plan: StaysPdpSections') : null;
+  if (!key || preflight?.status !== 200) {
+    const unusable = { homepage: home.status, apiKey: key !== null, listing: preflight?.status ?? null, body: (preflight ?? home).body.replace(/\s+/g, ' ').slice(0, 300) };
+    writeFileSync(join(outDir, 'unusable.json'), `${JSON.stringify({ name: plan.name, plan, unusable }, null, 2)}\n`);
+    writeFileSync(join(outDir, 'exchanges.json.gz'), gzipSync(JSON.stringify(exchanges)));
+    writeFileSync(join(outDir, 'summary.md'), `### ${plan.name}: the IP address was refused before the plan started\n\n\`${JSON.stringify(unusable)}\`\n`);
+    console.log(`${plan.name}: the IP address was refused before the plan started: ${JSON.stringify(unusable)}`);
+    process.exitCode = 1;
+    return;
+  }
 
   // ---------------------------------------------------------------- the plan
 

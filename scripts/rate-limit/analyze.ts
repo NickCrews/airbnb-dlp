@@ -42,9 +42,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const w = args.indexOf('--windows');
   const path = args.find((a, k) => !a.startsWith('--') && k !== w + 1) ?? OBSERVATIONS.pathname;
   const { observations } = JSON.parse(readFileSync(path, 'utf8')) as Observations;
-  const recorded = Object.keys(observations[0]?.maxAccepted ?? {}).map(Number);
+  const recorded = Object.keys(observations.find((o) => o.kind !== 'unusable')?.maxAccepted ?? {}).map(Number);
   const windowsS = w >= 0 ? args[w + 1]!.split(',').map(Number).filter((t) => recorded.includes(t)) : recorded;
-  console.log(`${observations.length} observations, ${observations.filter((o) => o.refusal).length} refused\n`);
+  const unusable = observations.filter((o) => o.kind === 'unusable').length;
+  console.log(`${observations.length} observations, ${observations.filter((o) => o.refusal).length} refused, ${unusable} on IP addresses already refused before they started\n`);
   console.log('| window | most accepted | refused at: lowest, median, highest | refusals within 15% above the most accepted |');
   console.log('| ---: | ---: | --- | --- |');
   for (const t of windowsS) {

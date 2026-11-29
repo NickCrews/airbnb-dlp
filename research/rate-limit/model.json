@@ -5,7 +5,7 @@
       "seconds": 12,
       "limit": 125,
       "tolerance": 0.12,
-      "why": "most refusals at 10 to 20 listing requests a second came with 116 to 140 in the 12 s before them; the most any IP sent in 12 s unrefused is 139. A steady 10 a second sits on the edge: one IP was refused 22 s in, another lasted 40 s"
+      "why": "steady paces of 11 to 20 listing or calendar requests a second were refused at 116 to 140 within about 10 s, most with 116 to 140 in the 12 s before; 9 a second never was. A steady 10 a second sits on the edge: one IP was refused 22 s in, another lasted 40 s. Bursts with pauses between them do not fit it: see `unexplained`"
     },
     {
       "seconds": 300,
@@ -17,7 +17,19 @@
   "unexplained": [
     {
       "observation": "burst100-wait6@46239120848",
-      "why": "100 requests at 20 a second, 6 s with none, then refused 30 requests later: 83 in the 12 s before, 130 in the 16 s. Bursts with waits of 3, 9, 12 and 15 s fit the 12 s window. Either a burst is remembered longer than 12 s on some IPs, or this runner's IP had sent requests before the experiment"
+      "why": "100 requests, 6.5 s with none, then refused 30 requests into the next burst: 83 in the 12 s before"
+    },
+    {
+      "observation": "burst100-wait6-b@46239870129",
+      "why": "the same plan on another IP: refused 29 into the second burst, 77 in the 12 s before. The two agree, so a pause of about 6.5 s does not clear a burst"
+    },
+    {
+      "observation": "burst100-wait7@46239870129",
+      "why": "100 requests, 7.5 s with none, then 170 more at 13.6 a second before a refusal: 164 in 12 s unrefused, above any IP's refusal of a steady pace"
+    },
+    {
+      "observation": "burst100-wait8@46239870129",
+      "why": "100 requests, 8.8 s with none, then refused 35 into the second burst: 36 in the 12 s before"
     }
   ],
   "refusal": {
@@ -44,8 +56,7 @@
     "lastsAtLeastSeconds": 600
   },
   "open": [
-    "whether burst100-wait6 repeats: a burst's memory may outlast the 12 s window, or that IP had earlier traffic",
-    "the calendar operation's own limits: calendars alternated with listings did not count toward the listing limit",
+    "the short limit for bursts: after a 100-request burst and a pause, the next burst got 16, 30, 29, 170, 35, 136, 137 and 125 requests for pauses of 3.5, 6.5, 6.5, 7.5, 8.8, 9.5, 12.7 and 15.8 s. No sliding or fixed window, with or without a delay before the refusal takes effect, fits all of them; the IP address may matter as much as the requests (one runner's IP was refused before it sent anything)",
     "whether search and HTML pages count, and toward which operation",
     "how long a refusal lasts: none has cleared within 30 minutes",
     "whether the count is per IP address or per IP address and TLS fingerprint"

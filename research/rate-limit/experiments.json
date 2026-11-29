@@ -1,38 +1,6 @@
 [
  {
-  "name": "burst100-wait6-a",
-  "phases": [
-   {
-    "rps": 20,
-    "requests": 100
-   },
-   {
-    "waitSeconds": 6
-   },
-   {
-    "rps": 20
-   }
-  ],
-  "maxSeconds": 90
- },
- {
-  "name": "burst100-wait6-b",
-  "phases": [
-   {
-    "rps": 20,
-    "requests": 100
-   },
-   {
-    "waitSeconds": 6
-   },
-   {
-    "rps": 20
-   }
-  ],
-  "maxSeconds": 90
- },
- {
-  "name": "burst100-wait7",
+  "name": "burst100-wait7-b",
   "phases": [
    {
     "rps": 20,
@@ -48,7 +16,7 @@
   "maxSeconds": 90
  },
  {
-  "name": "burst100-wait8",
+  "name": "burst100-wait8-b",
   "phases": [
    {
     "rps": 20,
@@ -62,17 +30,5 @@
    }
   ],
   "maxSeconds": 90
- },
- {
-  "name": "calendar-pace-12",
-  "phases": [
-   {
-    "rps": 12,
-    "operations": [
-     "calendar"
-    ]
-   }
-  ],
-  "maxSeconds": 120
  }
 ]

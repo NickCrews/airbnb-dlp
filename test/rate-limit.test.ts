@@ -27,7 +27,7 @@ describe('the rate-limit model', () => {
     const unexplained = new Set(model.unexplained.map((u) => u.observation));
     for (const u of unexplained) expect(observations.map(label), `unexplained ${u} is not an observation`).toContain(u);
     for (const o of observations) {
-      if (unexplained.has(label(o))) continue;
+      if (unexplained.has(label(o)) || o.kind === 'unusable') continue;
       for (const w of model.windows) {
         expect(o.maxAccepted[w.seconds], `${o.name} (${o.run}) sent more than ${w.limit} in ${w.seconds} s unrefused`).toBeLessThanOrEqual(w.limit * (1 + w.tolerance));
       }
