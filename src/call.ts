@@ -1,6 +1,7 @@
 import { classifyResponse, classifyThrown, header, isChallenge } from './classify.ts';
 import { AirbnbError, BlockedError, type ErrorCategory, type Exchange, MAX_EXCHANGE_BODY, makeError } from './errors.ts';
 import { MarkerMissingError, ShapeError } from './parse-errors.ts';
+import { operationOf, type RefusalGuard } from './refusal.ts';
 import type { Scheduler } from './scheduler.ts';
 import type {
   Batch,
@@ -20,6 +21,8 @@ export interface ClientContext {
   clock: Clock;
   random: () => number;
   scheduler: Scheduler;
+  /** Tells a refusal of the client from a rejection of one request, across the client's calls. */
+  refusals: RefusalGuard;
   currency: string;
   concurrency: number;
   nextCallId(): number;
@@ -54,6 +57,16 @@ export function rateLimitPause(response: TransportResponse, limitsSoFar: number,
 }
 /** Items a batch holds unread before it pauses new requests. */
 export const BUFFER_SIZE = 16;
+
+/** Characters of a failed response's body quoted in its error message. */
+export const BODY_SNIPPET = 200;
+
+/** `HTTP <status> from <url>`, then the start of the body on one line. */
+function describeResponse(status: number, url: string, body: string): string {
+  const flat = body.replace(/\s+/g, ' ').trim();
+  const quoted = flat.length > BODY_SNIPPET ? `${flat.slice(0, BODY_SNIPPET)}…` : flat;
+  return `HTTP ${status} from ${url}${quoted ? `: ${quoted}` : ''}`;
+}
 
 export interface FetchResult {
   response: TransportResponse;
@@ -167,7 +180,10 @@ export class Call {
   async fetch(request: TransportRequest, accept: readonly number[] = []): Promise<FetchResult> {
     const { clock, trace } = this.ctx;
     const id = this.ctx.nextRequestId();
+    const operation = operationOf(request.url);
     let rateLimits = 0;
+    /** The operation's successes when this request was first refused. */
+    let servedBefore: number | null = null;
     for (let attempt = 0; ; attempt++) {
       this.checkBudget();
       await this.gate();
@@ -208,7 +224,24 @@ export class Call {
       const exchange = captureExchange(request, response);
       if (category === null) {
         this.ctx.scheduler.succeeded();
+        this.ctx.refusals.succeeded(operation);
         return { response, exchange };
+      }
+      if (category === 'RequestRejected') {
+        const decision = this.ctx.refusals.rejected(operation, response.status, sent, at, servedBefore);
+        if (decision.kind === 'retry') {
+          servedBefore ??= this.ctx.refusals.served(operation);
+          // The scheduler holds this request, and every other, until the pause is over.
+          if (decision.pauseMs !== null) this.ctx.scheduler.refused(decision.pauseMs, decision.first);
+          trace({ type: 'retry', at: clock.now(), call: this.id, request: id, attempt, delayMs: decision.pauseMs ?? 0, category });
+          continue;
+        }
+        if (decision.kind === 'blocked') {
+          const paused = decision.pausedMs > 0 ? ` after pausing ${Math.round(decision.pausedMs / 1000)} s` : '';
+          const error = new BlockedError(`refused${paused}: ${describeResponse(response.status, request.url, response.body)}`, { exchange });
+          this.stop(error);
+          throw error;
+        }
       }
       // A plain 429 says "too fast": slow the whole client, wait, and try again.
       // A challenge page, a 403 or a 428 is a block, and ends the call at once.
@@ -223,7 +256,7 @@ export class Call {
         }
       }
       if (category === 'Blocked') {
-        const error = new BlockedError(`blocked: HTTP ${response.status} from ${request.url}`, { exchange });
+        const error = new BlockedError(`blocked: ${describeResponse(response.status, request.url, response.body)}`, { exchange });
         this.stop(error);
         throw error;
       }
@@ -231,7 +264,7 @@ export class Call {
         await this.backoff(id, attempt, category);
         continue;
       }
-      throw makeError(category, `HTTP ${response.status} from ${request.url}`, { exchange });
+      throw makeError(category, describeResponse(response.status, request.url, response.body), { exchange });
     }
   }
 

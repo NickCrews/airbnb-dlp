@@ -27,7 +27,14 @@ export const JSON_HEADERS: Readonly<Record<string, string>> = {
  * DEFAULT_CONCURRENCY are ceilings on how hard one client pushes, not
  * estimates of Airbnb's limit; callers can only lower them. The live check and
  * the benchmark run at these defaults.
+ *
+ * DEFAULT_REQUESTS_PER_MINUTE is an estimate of Airbnb's limit, which starts
+ * refusing an IP address at about 130 requests in a rolling minute; from
+ * GitHub's runners the refusals are HTTP 401s on every GraphQL operation. A
+ * client starts no more than this many requests in any minute, and fewer after
+ * a refusal (src/scheduler.ts, src/refusal.ts).
  */
 export const INITIAL_REQUESTS_PER_SECOND = 2;
 export const DEFAULT_REQUESTS_PER_SECOND = 20;
 export const DEFAULT_CONCURRENCY = 8;
+export const DEFAULT_REQUESTS_PER_MINUTE = 120;

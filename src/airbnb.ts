@@ -89,6 +89,33 @@ function extensions(operation: Operation): { persistedQuery: { version: 1; sha25
   return { persistedQuery: { version: 1, sha256Hash: OPERATIONS[operation] } };
 }
 
+/** The request for one persisted GraphQL query. */
+export function graphqlRequest(
+  operation: Operation,
+  variables: Record<string, unknown>,
+  key: string,
+  currency: string,
+  method: 'GET' | 'POST' = 'GET',
+): TransportRequest {
+  const headers = { ...JSON_HEADERS, 'X-Airbnb-Api-Key': key };
+  return method === 'GET'
+    ? {
+        method,
+        url: graphqlUrl(operation, currency, {
+          variables: JSON.stringify(variables),
+          extensions: JSON.stringify(extensions(operation)),
+        }),
+        headers,
+        body: null,
+      }
+    : {
+        method,
+        url: graphqlUrl(operation, currency),
+        headers,
+        body: JSON.stringify({ operationName: operation, extensions: extensions(operation), variables }),
+      };
+}
+
 /** Sends one persisted GraphQL query and returns its parsed JSON body. */
 export async function graphql(
   call: Call,
@@ -97,25 +124,7 @@ export async function graphql(
   method: 'GET' | 'POST' = 'GET',
 ): Promise<{ json: unknown; result: FetchResult }> {
   const key = await apiKey(call);
-  const headers = { ...JSON_HEADERS, 'X-Airbnb-Api-Key': key };
-  const currency = call.ctx.currency;
-  const request: TransportRequest =
-    method === 'GET'
-      ? {
-          method,
-          url: graphqlUrl(operation, currency, {
-            variables: JSON.stringify(variables),
-            extensions: JSON.stringify(extensions(operation)),
-          }),
-          headers,
-          body: null,
-        }
-      : {
-          method,
-          url: graphqlUrl(operation, currency),
-          headers,
-          body: JSON.stringify({ operationName: operation, extensions: extensions(operation), variables }),
-        };
+  const request = graphqlRequest(operation, variables, key, call.ctx.currency, method);
   const result = await call.fetch(request);
   const json = call.parse(result, parseGraphqlBody);
   const errors = (json as { errors?: unknown }).errors;

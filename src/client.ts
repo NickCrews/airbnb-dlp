@@ -1,8 +1,9 @@
 import type { ClientContext } from './call.ts';
 import { startBatch, startResultBatch } from './call.ts';
+import { RefusalGuard } from './refusal.ts';
 import { Scheduler } from './scheduler.ts';
 import { systemClock, systemRandom } from './defaults.ts';
-import { DEFAULT_CONCURRENCY, DEFAULT_REQUESTS_PER_SECOND, INITIAL_REQUESTS_PER_SECOND } from './identity.ts';
+import { DEFAULT_CONCURRENCY, DEFAULT_REQUESTS_PER_MINUTE, DEFAULT_REQUESTS_PER_SECOND, INITIAL_REQUESTS_PER_SECOND } from './identity.ts';
 import { DEFAULT_MONTHS, fetchCalendar } from './products/calendar.ts';
 import { fetchListing } from './products/listing.ts';
 import { fetchPriceQuote } from './products/priceQuote.ts';
@@ -41,6 +42,7 @@ export function makeCreateClient(defaultTransport: (() => Transport) | null) {
       : () => {};
     const scheduler = new Scheduler(clock, rps, concurrency, {
       initial: INITIAL_REQUESTS_PER_SECOND,
+      perMinute: DEFAULT_REQUESTS_PER_MINUTE,
       onPace: (requestsPerSecond, reason, pauseMs) => safeTrace({ type: 'pace', at: clock.now(), requestsPerSecond, reason, pauseMs }),
     });
     const ctx: ClientContext = {
@@ -48,6 +50,7 @@ export function makeCreateClient(defaultTransport: (() => Transport) | null) {
       clock,
       random: options.random ?? systemRandom,
       scheduler,
+      refusals: new RefusalGuard(),
       currency: options.currency ?? 'USD',
       concurrency,
       nextCallId: () => ++callIds,
