@@ -28,13 +28,15 @@ export const JSON_HEADERS: Readonly<Record<string, string>> = {
  * estimates of Airbnb's limit; callers can only lower them. The live check and
  * the benchmark run at these defaults.
  *
- * DEFAULT_REQUESTS_PER_MINUTE is measured (contract/rate-limit.json): from
- * GitHub's runners, 120 requests in every rolling minute ran 1,090 requests
- * with no refusal, and 227 requests in 21 seconds turned on Airbnb's safety
- * net, a 401 on every API operation for longer than ten minutes. A client
- * starts no more than this many requests in any minute.
+ * DEFAULT_BURST and DEFAULT_SUSTAINED_REQUESTS_PER_SECOND are measured
+ * (contract/rate-limit.json). From GitHub's runners, Airbnb refuses an IP
+ * address like a token bucket of about 94 requests refilled at about 5.5 a
+ * second: its safety net, a 401 on every API operation for longer than 30
+ * minutes. 4 a second ran 1,920 requests in 8 minutes with no refusal. A
+ * client's starts draw on a bucket set below both.
  */
 export const INITIAL_REQUESTS_PER_SECOND = 2;
 export const DEFAULT_REQUESTS_PER_SECOND = 20;
 export const DEFAULT_CONCURRENCY = 8;
-export const DEFAULT_REQUESTS_PER_MINUTE = 120;
+export const DEFAULT_BURST = 60;
+export const DEFAULT_SUSTAINED_REQUESTS_PER_SECOND = 4;

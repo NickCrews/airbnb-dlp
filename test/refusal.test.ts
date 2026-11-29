@@ -12,24 +12,28 @@ const SAFETY_NET = {
   body: '{"error_code":401,"error":"authentication_required","error_message":"Please login to continue.","redirect_url":"/login?safety-net=true"}',
 };
 
-describe('the per-minute limit', () => {
-  it('starts no more than perMinute requests in any rolling minute', async () => {
+describe('the token bucket', () => {
+  it('lets a burst through at the pace, then starts at the refill rate', async () => {
     const clock = manualClock(0);
-    const s = new Scheduler(clock, 1000, 100, { perMinute: 3 });
+    const s = new Scheduler(clock, 1000, 100, { bucket: { burst: 3, sustained: 1 } });
     const starts: number[] = [];
     const signal = new AbortController().signal;
-    for (let i = 0; i < 5; i++) void s.acquire(1, signal).then((release) => { starts.push(clock.now()); release(); });
-    for (let i = 0; i < 1300; i++) { clock.advance(100); await tick(); }
-    expect(starts).toHaveLength(5);
-    expect(starts[2]).toBeLessThan(1000);
-    expect(starts[3]).toBeGreaterThanOrEqual(60_000);
+    for (let i = 0; i < 6; i++) void s.acquire(1, signal).then((release) => { starts.push(clock.now()); release(); });
+    for (let i = 0; i < 100; i++) { clock.advance(100); await tick(); }
+    expect(starts).toHaveLength(6);
+    expect(starts[2]).toBeLessThan(500);
+    // Past the burst, each start waits for a token: one a second.
+    for (let i = 3; i < 6; i++) expect(starts[i]!).toBeGreaterThanOrEqual((i - 2) * 1000);
   });
 
-  it('holds a default client to 120 requests a minute', async () => {
+  it('holds a default client to a burst of 60, then 4 requests a second', async () => {
     const t = fakeTransport(() => ok(LISTING_JSON));
     const starts: number[] = [];
     await testClient(t, { trace: (e) => e.type === 'request' && starts.push(e.at) }).listings(ids(300)).outcome();
-    for (let i = 120; i < starts.length; i++) expect(starts[i]! - starts[i - 120]!).toBeGreaterThanOrEqual(60_000);
+    // No window of n starts is shorter than a full bucket allows.
+    for (const n of [61, 100, 200, 300]) {
+      for (let i = n - 1; i < starts.length; i++) expect(starts[i]! - starts[i - n + 1]!).toBeGreaterThanOrEqual(((n - 60) / 4) * 1000 - 1);
+    }
   });
 });
 

@@ -1,21 +1,63 @@
 {
-  "comment": "Airbnb's refusal of one IP address, as measured from GitHub's ubuntu-latest runners by scripts/sustained-load/. DEFAULT_REQUESTS_PER_MINUTE in src/identity.ts is set from it.",
+  "comment": "Airbnb's refusal of one IP address, as measured from GitHub's ubuntu-latest runners by scripts/sustained-load/. DEFAULT_BURST and DEFAULT_SUSTAINED_REQUESTS_PER_SECOND in src/identity.ts are set below the bucket it describes.",
   "measuredAt": "2026-11-29",
-  "runs": ["https://github.com/NickCrews/airbnb-dlp/actions/runs/46210458357"],
-  "safe": {
-    "requestsPerMinute": 120,
-    "evidence": "5 of 5 runners: 1,090 requests each in 544 s (search, 500 listings, 500 calendars), every one a 200, with 120 in the last rolling minute"
+  "runs": [
+    "https://github.com/NickCrews/airbnb-dlp/actions/runs/46210458357",
+    "https://github.com/NickCrews/airbnb-dlp/actions/runs/46211657863"
+  ],
+  "model": {
+    "kind": "token bucket",
+    "burst": 94,
+    "refillPerSecond": 5.5,
+    "fit": "burst + seconds to refusal x refill matches the refused count at every pace that was refused"
   },
-  "refused": {
-    "requests": 227,
-    "seconds": 21,
-    "evidence": "90 search requests, then listing requests at 20/s: the 227th was refused"
+  "atFixedPace": [
+    {
+      "requestsPerSecond": 2.5,
+      "seconds": 483,
+      "requests": 1200,
+      "refusedAfter": null
+    },
+    {
+      "requestsPerSecond": 3,
+      "seconds": 482,
+      "requests": 1440,
+      "refusedAfter": null
+    },
+    {
+      "requestsPerSecond": 4,
+      "seconds": 482,
+      "requests": 1920,
+      "refusedAfter": null
+    },
+    {
+      "requestsPerSecond": 6,
+      "seconds": 211,
+      "requests": 1264,
+      "refusedAfter": 1264
+    },
+    {
+      "requestsPerSecond": 10,
+      "seconds": 22,
+      "requests": 216,
+      "refusedAfter": 216
+    },
+    {
+      "requestsPerSecond": 20,
+      "seconds": 21,
+      "requests": 227,
+      "refusedAfter": 227,
+      "note": "after 90 search requests in the same 21 s"
+    }
+  ],
+  "defaultClient": {
+    "evidence": "10 of 10 runners, at a limit of 120 requests a minute: 1,090 requests each (search, 500 listings, 500 calendars), every one a 200"
   },
   "refusal": {
     "status": 401,
     "header": "x-airbnb-safety-net: True",
     "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "covers": "every GraphQL operation, with the same key, a freshly fetched key (the same value) and a new transport; /rooms pages and the homepage still return 200",
-    "lastsAtLeastSeconds": 600
+    "lastsAtLeastSeconds": 1800
   }
 }

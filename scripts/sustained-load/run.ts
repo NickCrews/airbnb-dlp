@@ -7,7 +7,8 @@
  *
  * --area     a reference area to search (contract/reference-areas.json). Default: anchorage-ak.
  * --ids      listings to fetch, then calendars for the same ids. Default: 500.
- * --min-rps  the lowest overall pace that passes, refusals and pauses included. Default: 1.5.
+ * --min-rps  the lowest overall pace that passes, refusals and pauses included. Default: 3,
+ *            below the 4 a second the client sustains (contract/rate-limit.json).
  * --out      default .sustained-load. Writes report.json, summary.md, trace.ndjson,
  *            and refusals.json.gz: the full exchange of every response that was not a 200.
  *
@@ -29,7 +30,7 @@ const flag = (name: string) => {
 };
 const areaId = flag('--area') ?? 'anchorage-ak';
 const idCount = Number(flag('--ids') ?? 500);
-const minRps = Number(flag('--min-rps') ?? 1.5);
+const minRps = Number(flag('--min-rps') ?? 3);
 const outDir = resolve(flag('--out') ?? '.sustained-load');
 
 const root = new URL('../../', import.meta.url);

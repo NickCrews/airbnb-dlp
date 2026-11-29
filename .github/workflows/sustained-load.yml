@@ -2,7 +2,7 @@
 # IP address, one default client searches a reference area and fetches
 # listings and calendars for 500 of its ids, well past the volume where Airbnb
 # starts refusing an IP. It passes when every item ends ok or NotFound, no call
-# ends early, and the batch runs at 1.5 requests a second or faster.
+# ends early, and the batch runs at 3 requests a second or faster.
 #
 #   gh workflow run sustained-load.yml [-f runners=5] [-f ids=500] [-f diagnose=true]
 #
@@ -116,7 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rps: ['2.5', '3', '4', '6', '10']
+        rps: ['4.5', '5', '5.5', '20']
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4

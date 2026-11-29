@@ -13,8 +13,11 @@ export interface PaceOptions {
   initial?: number;
   /** Receives each change of rate that matters: every slowdown, and speedups of 10% or more. */
   onPace?: (rate: number, reason: PaceReason, pauseMs: number) => void;
-  /** The most request starts in any rolling minute. Default: no limit. */
-  perMinute?: number;
+  /**
+   * A token bucket on request starts: at most `burst` at once, refilled at
+   * `sustained` a second. Default: no limit.
+   */
+  bucket?: { burst: number; sustained: number };
 }
 
 /** The slowest the pace goes after rate limits, in requests a second. */
@@ -23,8 +26,6 @@ export const MIN_REQUESTS_PER_SECOND = 0.1;
 const SLOW_START_FACTOR = 1.1;
 /** Speedup per healthy response after a rate limit: rate += this / rate, so it creeps back up. */
 const ADDITIVE_INCREASE = 0.5;
-/** The rolling window that `perMinute` counts starts over. */
-export const WINDOW_MS = 60_000;
 
 /**
  * One request budget for a client: a spacing between request starts that
@@ -38,9 +39,9 @@ export const WINDOW_MS = 60_000;
  * the old rate the point where fast speedup stops. The pace never goes above
  * the ceiling, which callers can only lower.
  *
- * Airbnb also limits how many requests an IP address makes in a rolling
- * minute, so starts are counted over a sliding window as well: short bursts go
- * at the pace, sustained load at the per-minute limit.
+ * Airbnb also limits an IP address's requests like a token bucket, so starts
+ * draw on one as well: a short burst goes at the pace, sustained load at the
+ * bucket's refill rate.
  */
 export class Scheduler {
   private rate: number;
@@ -56,9 +57,9 @@ export class Scheduler {
   private nextAt = -Infinity;
   private pumping = false;
   private readonly clock: Clock;
-  private readonly perMinute: number;
-  /** Start times within the last WINDOW_MS, oldest first. */
-  private starts: number[] = [];
+  private readonly bucket: { burst: number; sustained: number } | null;
+  private tokens: number;
+  private filledAt: number;
 
   constructor(clock: Clock, ceiling: number, concurrency: number, options: PaceOptions = {}) {
     this.clock = clock;
@@ -68,7 +69,9 @@ export class Scheduler {
     this.slowStartUntil = ceiling;
     this.onPace = options.onPace;
     this.concurrency = concurrency;
-    this.perMinute = options.perMinute ?? Infinity;
+    this.bucket = options.bucket ?? null;
+    this.tokens = this.bucket?.burst ?? 0;
+    this.filledAt = clock.now();
   }
 
   /** The current pace, in requests a second. */
@@ -95,17 +98,20 @@ export class Scheduler {
     this.onPace?.(this.rate, 'rate-limited', pauseMs);
   }
 
-  private recentStarts(): number {
-    const since = this.clock.now() - WINDOW_MS;
-    while (this.starts.length > 0 && this.starts[0]! <= since) this.starts.shift();
-    return this.starts.length;
+  /** Tokens in the bucket now. */
+  private refill(): number {
+    if (!this.bucket) return Infinity;
+    const now = this.clock.now();
+    this.tokens = Math.min(this.bucket.burst, this.tokens + ((now - this.filledAt) / 1000) * this.bucket.sustained);
+    this.filledAt = now;
+    return this.tokens;
   }
 
-  /** How long until the per-minute limit allows another start. */
-  private windowWait(): number {
-    const count = this.recentStarts();
-    if (count < this.perMinute) return 0;
-    return this.starts[count - this.perMinute]! + WINDOW_MS - this.clock.now();
+  /** How long until the bucket holds a token for another start. */
+  private bucketWait(): number {
+    const tokens = this.refill();
+    if (tokens >= 1) return 0;
+    return ((1 - tokens) / this.bucket!.sustained) * 1000;
   }
 
   /** Resolves with a release function once a request may start. */
@@ -170,7 +176,7 @@ export class Scheduler {
     this.pumping = true;
     try {
       while (this.active < this.concurrency && this.hasWaiters()) {
-        const wait = Math.max(this.nextAt - this.clock.now(), this.windowWait());
+        const wait = Math.max(this.nextAt - this.clock.now(), this.bucketWait());
         if (wait > 0) {
           await this.clock.sleep(wait, new AbortController().signal);
           continue;
@@ -178,7 +184,7 @@ export class Scheduler {
         const waiter = this.next();
         if (!waiter) break;
         this.active++;
-        this.starts.push(this.clock.now());
+        if (this.bucket) this.tokens -= 1;
         this.nextAt = Math.max(this.clock.now(), this.nextAt) + 1000 / this.rate;
         let released = false;
         waiter.resolve(() => {
