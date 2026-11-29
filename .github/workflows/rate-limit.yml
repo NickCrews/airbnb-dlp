@@ -1,0 +1,115 @@
+# Rate-limit experiments: each experiment runs on a runner of its own, so each
+# has its own IP address, and a last job tabulates them. Every experiment that
+# is refused leaves its runner's IP refused for longer than 30 minutes.
+#
+#   gh workflow run rate-limit.yml --ref main [-f names=pace-9,pace-10] [-f plans='<json array of plans>']
+#
+# Plans come from research/rate-limit/experiments.json unless `plans` is
+# given; `names` picks some of them. A plan is described in
+# scripts/rate-limit/experiment.ts. It also runs on a pull request that changes
+# the experiments or the experiment script. To keep the results, download the
+# run and record it:
+#
+#   gh run download <run id> -D .rate-limit/<run id>
+#   node scripts/rate-limit/record.ts --run <run id> .rate-limit/<run id>
+#   node scripts/rate-limit/analyze.ts
+name: Rate-limit experiments
+on:
+  workflow_dispatch:
+    inputs:
+      names:
+        description: Comma-separated names of plans in research/rate-limit/experiments.json; empty for all
+        type: string
+        default: ''
+      plans:
+        description: A JSON array of plans to run instead of the file's
+        type: string
+        default: ''
+  pull_request:
+    paths:
+      - research/rate-limit/experiments.json
+      - scripts/rate-limit/experiment.ts
+      - .github/workflows/rate-limit.yml
+permissions:
+  contents: read
+concurrency:
+  group: rate-limit-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      names: ${{ steps.plan.outputs.names }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        env:
+          NAMES: ${{ inputs.names }}
+          PLANS: ${{ inputs.plans }}
+        run: |
+          mkdir -p plans
+          if [ -n "$PLANS" ]; then echo "$PLANS" > plans/plans.json; else cp research/rate-limit/experiments.json plans/plans.json; fi
+          names=$(jq -c --arg names "$NAMES" '[.[].name | select($names == "" or (. as $n | $names | split(",") | index($n)))]' plans/plans.json)
+          count=$(echo "$names" | jq length)
+          if [ "$count" -eq 0 ] || [ "$count" -gt 20 ]; then echo "::error::$count plans selected; select 1 to 20"; exit 1; fi
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v5
+        with: { name: plans, path: plans/plans.json, retention-days: 90 }
+
+  experiment:
+    name: ${{ matrix.name }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.plan.outputs.names) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v5
+        with: { name: plans, path: plans }
+      - name: Experiment
+        env:
+          NAME: ${{ matrix.name }}
+        run: node scripts/rate-limit/experiment.ts --plan-file plans/plans.json --name "$NAME" --out "out/$NAME"
+      - if: always()
+        run: cat out/*/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: experiment-${{ matrix.name }}
+          path: out/
+          retention-days: 90
+          if-no-files-found: ignore
+
+  analyze:
+    needs: experiment
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v5
+        with: { pattern: experiment-*, path: runs, merge-multiple: true }
+      # The run's experiments on their own, then with every recorded observation.
+      - name: Analyze
+        env:
+          RUN: ${{ github.run_id }}
+        run: |
+          echo '{"comment":"","observations":[]}' > this-run.json
+          cp research/rate-limit/observations.json all.json
+          { echo "### This run"; echo; } >> "$GITHUB_STEP_SUMMARY"
+          node scripts/rate-limit/record.ts --run "$RUN" runs --into this-run.json
+          node scripts/rate-limit/analyze.ts this-run.json --windows 5,7,9,10,11,12,13,14,15,16,18,20,22,25,30,60,300 >> "$GITHUB_STEP_SUMMARY"
+          { echo; echo "### With every recorded observation"; echo; } >> "$GITHUB_STEP_SUMMARY"
+          node scripts/rate-limit/record.ts --run "$RUN" runs --into all.json
+          node scripts/rate-limit/analyze.ts all.json --windows 5,7,9,10,11,12,13,14,15,16,18,20,22,25,30,60,300 >> "$GITHUB_STEP_SUMMARY"

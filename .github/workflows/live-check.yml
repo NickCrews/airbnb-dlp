@@ -2,14 +2,8 @@ name: Live check
 on:
   schedule:
     - cron: '17 */4 * * *'
-    # Once a day, the rate-limit jobs instead of the live check.
-    - cron: '47 7 * * *'
   workflow_dispatch:
     inputs:
-      rate_limit:
-        description: Measures Airbnb's rate limit (the rate-limit jobs) instead of running the live check
-        type: boolean
-        default: false
       file_from_run:
         description: >-
           Files an issue from an earlier live-check run instead of running the
@@ -31,7 +25,7 @@ jobs:
     name: live-check (${{ matrix.runtime }})
     # Filing from an earlier run sends nothing to airbnb.com, which may have
     # just answered with a 429.
-    if: inputs.file_from_run == '' && !inputs.rate_limit && github.event.schedule != '47 7 * * *'
+    if: inputs.file_from_run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -92,19 +86,36 @@ jobs:
           if-no-files-found: ignore
 
   # Measures Airbnb's refusal of one IP address, each measurement on a runner
-  # of its own: a default client's sustained batch (scripts/sustained-load/run.ts),
-  # and listing requests at fixed paces until Airbnb refuses one
-  # (scripts/sustained-load/diagnose.ts). Each fixed-pace runner's IP is
-  # refused for at least ten minutes afterwards, so this runs once a day.
+  # of its own. Every run: a default client's sustained batch
+  # (scripts/rate-limit/sustained.ts). Scheduled runs also: listing requests at
+  # 7 and 20 a second until Airbnb refuses one (scripts/rate-limit/experiment.ts),
+  # which leaves that runner's IP refused for longer than 30 minutes; the 08:17
+  # run probes the refusal for 10 minutes to see how long it lasts.
+  rate-limit-plan:
+    if: inputs.file_from_run == ''
+    runs-on: ubuntu-latest
+    outputs:
+      measures: ${{ steps.plan.outputs.measures }}
+      probes: ${{ steps.plan.outputs.probes }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = schedule ]; then measures='["client","pace-7","pace-20"]'; else measures='["client"]'; fi
+          if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then probes='[15,600]'; else probes='[15]'; fi
+          echo "measures=$measures" >> "$GITHUB_OUTPUT"
+          echo "probes=$probes" >> "$GITHUB_OUTPUT"
+
   rate-limit-measure:
     name: rate limit (${{ matrix.measure }})
-    if: inputs.rate_limit || github.event.schedule == '47 7 * * *'
+    needs: rate-limit-plan
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        measure: [client, '7', '20']
+        measure: ${{ fromJSON(needs.rate-limit-plan.outputs.measures) }}
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -114,11 +125,13 @@ jobs:
       - name: Measure
         env:
           MEASURE: ${{ matrix.measure }}
+          PROBES: ${{ needs.rate-limit-plan.outputs.probes }}
         run: |
           if [ "$MEASURE" = client ]; then
-            node scripts/sustained-load/run.ts --out rate-limit-out || true
+            node scripts/rate-limit/sustained.ts --out "rate-limit-out/$MEASURE" || true
           else
-            node scripts/sustained-load/diagnose.ts --rps "$MEASURE" --duration 300 --probes 15,600 --out rate-limit-out
+            plan=$(jq -cn --arg name "$MEASURE" --argjson probes "$PROBES" '{name: $name, phases: [{rps: ($name | ltrimstr("pace-") | tonumber)}], maxSeconds: 300, probes: $probes}')
+            node scripts/rate-limit/experiment.ts --plan "$plan" --out "rate-limit-out/$MEASURE"
           fi
       - if: always()
         uses: actions/upload-artifact@v5
@@ -128,9 +141,10 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
 
-  # Compares the measurements with contract/rate-limit.json and writes them as
-  # a live-check report, which file-issues files: a failed sustained batch as a
-  # failure, a refusal that moved as a notice.
+  # Compares the measurements with research/rate-limit/model.json and writes
+  # them as a live-check report, which file-issues files on scheduled runs: a
+  # failed sustained batch as a failure, a refusal that moved as a notice. On a
+  # pull request, a failed sustained batch fails this job.
   rate-limit:
     name: rate limit
     needs: rate-limit-measure
@@ -141,8 +155,17 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, package-manager-cache: false }
       - uses: actions/download-artifact@v5
-        with: { pattern: rate-limit-*, path: rate-limit-in }
-      - run: node scripts/sustained-load/compare.ts rate-limit-in --out .live-check/out
+        with: { pattern: rate-limit-*, path: rate-limit-in, merge-multiple: true }
+      - env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = schedule ]; then
+            node scripts/rate-limit/compare.ts rate-limit-in --expect-paces --out .live-check/out
+          else
+            node scripts/rate-limit/compare.ts rate-limit-in --strict --out .live-check/out
+          fi
+      - if: always()
+        run: cat .live-check/out/log.txt >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
         uses: actions/upload-artifact@v5
         with:
@@ -158,7 +181,7 @@ jobs:
     needs: [run, rate-limit]
     if: >-
       always() &&
-      ((github.event_name == 'schedule' && (needs.run.result == 'success' || needs.run.result == 'failure' || needs.rate-limit.result == 'success')) || inputs.file_from_run != '')
+      ((github.event_name == 'schedule' && (needs.run.result == 'success' || needs.run.result == 'failure' || needs.rate-limit.result == 'success' || needs.rate-limit.result == 'failure')) || inputs.file_from_run != '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

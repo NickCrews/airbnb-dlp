@@ -1,19 +1,17 @@
 /**
  * The sustained-load live test: one default client runs a batch well past the
  * request volume where Airbnb starts refusing an IP, the way a caller does,
- * and checks the outcome.
+ * and checks the outcome against the bar in contract/sustained-load.json.
  *
- *   node scripts/sustained-load/run.ts [--area <id>] [--ids <n>] [--min-rps <n>] [--out <dir>]
+ *   node scripts/rate-limit/sustained.ts [--area <id>] [--ids <n>] [--min-rps <n>] [--out <dir>]
  *
- * --area     a reference area to search (contract/reference-areas.json). Default: anchorage-ak.
- * --ids      listings to fetch, then calendars for the same ids. Default: 500.
- * --min-rps  the lowest overall pace that passes, refusals and pauses included. Default: 3,
- *            below the 4 a second the client sustains (contract/rate-limit.json).
- * --out      default .sustained-load. Writes report.json, summary.md, trace.ndjson,
- *            and refusals.json.gz: the full exchange of every response that was not a 200.
+ * --area, --ids and --min-rps default to the contract's; another value is for
+ * exploring, not for passing the bar.
+ * --out  default .rate-limit/sustained. Writes report.json, summary.md, trace.ndjson,
+ *        and refusals.json.gz: the full exchange of every response that was not a 200.
  *
  * It passes when every listing and calendar ends ok or NotFound, no call ends
- * early, and the whole batch runs at --min-rps or faster. Exit code 0 on a pass.
+ * early, and the whole batch runs at the minimum pace or faster. Exit code 0 on a pass.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -28,12 +26,13 @@ const flag = (name: string) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const areaId = flag('--area') ?? 'anchorage-ak';
-const idCount = Number(flag('--ids') ?? 500);
-const minRps = Number(flag('--min-rps') ?? 3);
-const outDir = resolve(flag('--out') ?? '.sustained-load');
-
 const root = new URL('../../', import.meta.url);
+const bar = JSON.parse(readFileSync(new URL('contract/sustained-load.json', root), 'utf8')) as { area: string; ids: number; minRequestsPerSecond: number };
+const areaId = flag('--area') ?? bar.area;
+const idCount = Number(flag('--ids') ?? bar.ids);
+const minRps = Number(flag('--min-rps') ?? bar.minRequestsPerSecond);
+const outDir = resolve(flag('--out') ?? '.rate-limit/sustained');
+
 const { areas } = JSON.parse(readFileSync(new URL('contract/reference-areas.json', root), 'utf8')) as {
   areas: { id: string; bbox: { south: number; west: number; north: number; east: number } }[];
 };

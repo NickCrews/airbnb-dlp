@@ -1,0 +1,46 @@
+{
+  "comment": "The current model of how Airbnb refuses one IP address, from research/rate-limit/observations.json. Edited by hand as the observations change; test/rate-limit.test.ts checks that it agrees with every observation and that a default client stays below contract/sustained-load.json's paceMargin of every window. scripts/rate-limit/analyze.ts shows which windows the observations allow.",
+  "windows": [
+    {
+      "seconds": 12,
+      "limit": 125,
+      "tolerance": 0.12,
+      "why": "refusals at 14 and 20/s came at 122 to 140 requests within 9 s; 10/s at 216 requests, 121 in the last 12 s; 7/s never reached it"
+    },
+    {
+      "seconds": 300,
+      "limit": 1265,
+      "tolerance": 0.03,
+      "why": "paces from 4.25 to 7/s were refused at 1,263 to 1,286 requests, 4.25/s 298 s in; 4/s sent 1,200 in every 300 s unrefused"
+    }
+  ],
+  "refusal": {
+    "status": 401,
+    "header": "x-airbnb-safety-net: True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
+    "covers": "every GraphQL operation, with the same key, a freshly fetched key (the same value) and a new transport; /rooms pages and the homepage still return 200",
+    "lastsAtLeastSeconds": 1800
+  },
+  "characterization": {
+    "comment": "What the live check's rate-limit jobs expect (scripts/rate-limit/compare.ts). A measurement outside its tolerance is filed as a notice.",
+    "paces": [
+      {
+        "requestsPerSecond": 7,
+        "refusedAfter": 1270,
+        "tolerance": 0.1
+      },
+      {
+        "requestsPerSecond": 20,
+        "refusedAfter": 130,
+        "tolerance": 0.25
+      }
+    ],
+    "lastsAtLeastSeconds": 600
+  },
+  "open": [
+    "the short window's length: anything from 9 to 14 s fits so far",
+    "whether every operation shares one count, and whether HTML pages count",
+    "how long a refusal lasts: none has cleared within 30 minutes",
+    "whether the count is per IP address or per IP address and TLS fingerprint"
+  ]
+}

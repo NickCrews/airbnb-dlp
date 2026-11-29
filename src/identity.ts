@@ -29,7 +29,7 @@ export const JSON_HEADERS: Readonly<Record<string, string>> = {
  * the benchmark run at these defaults.
  *
  * DEFAULT_BURST and DEFAULT_SUSTAINED_REQUESTS_PER_SECOND come from
- * measurements (contract/rate-limit.json). From GitHub's runners, Airbnb
+ * measurements (research/rate-limit/model.json). From GitHub's runners, Airbnb
  * refuses an IP address once it sends about 1,265 requests in 5 minutes, or
  * fewer in a fast burst: its safety net, a 401 on every API operation for
  * longer than 30 minutes. A client's starts draw on a token bucket that stays

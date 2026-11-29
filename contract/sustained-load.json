@@ -1,0 +1,8 @@
+{
+  "comment": "The sustained-load acceptance bar, which only the maintainer changes: one default client, on every runner, runs a search of `area`, then listings and calendars for `ids` of its listings. Every item ends ok or NotFound, no call ends early, and the whole batch runs at minRequestsPerSecond or faster. A default client's request starts stay at or below paceMargin of every window in research/rate-limit/model.json.",
+  "area": "anchorage-ak",
+  "ids": 500,
+  "minRequestsPerSecond": 3,
+  "runners": 5,
+  "paceMargin": 0.85
+}

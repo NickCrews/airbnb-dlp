@@ -1,23 +1,24 @@
 /**
  * Compares the live check's rate-limit measurements with
- * contract/rate-limit.json and writes them as a live-check report, which the
- * live check's file-issues job files like its own.
+ * research/rate-limit/model.json and writes them as a live-check report, which
+ * the live check's file-issues job files like its own.
  *
- *   node scripts/sustained-load/compare.ts <dir> [--out <dir>] [--strict]
+ *   node scripts/rate-limit/compare.ts <dir> [--out <dir>] [--strict]
  *
- * --strict  exit code 1 on any failure or notice; without it, the report alone says so.
+ * --strict        exit code 1 on any failure or notice; without it, the report alone says so.
+ * --expect-paces  a notice when a pace the model expects has no measurement.
  *
- * <dir> holds one directory per measurement: a sustained-load run
- * (report.json, from run.ts) or a fixed-pace diagnostic (findings.json, from
- * diagnose.ts). The report's failures say the default client did not finish a
- * sustained batch; its notices say Airbnb's refusal has moved away from what
- * the contract records, which may need new pacing constants.
+ * <dir> holds one directory per measurement: a sustained batch (report.json,
+ * from sustained.ts) or an experiment (findings.json, from experiment.ts).
+ * The report's failures say the default client did not finish a sustained
+ * batch; its notices say Airbnb's refusal has moved away from the model, which
+ * may need new measurements and pacing constants.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Failure, Report } from '../live-check/contract.ts';
 
-export interface RateLimitContract {
+export interface RateLimitModel {
   refusal: { status: number; header: string };
   characterization: {
     paces: { requestsPerSecond: number; refusedAfter: number; tolerance: number }[];
@@ -33,15 +34,16 @@ export interface SustainedReport {
   statuses: Record<string, number>;
 }
 
+/** The parts of an experiment's findings the comparison reads. */
 export interface Findings {
-  rps: number;
+  rps: number | null;
   sent: { requests: number; ms: number };
   refusal: { status: number; safetyNet: string | null; afterRequests: number; afterMs: number } | null;
   probes: { afterMs: number; sameKey: number }[];
   clearedAfterMs: number | null;
 }
 
-export function compare(contract: RateLimitContract, sustained: SustainedReport[], findings: Findings[]): { failures: Failure[]; notices: Failure[] } {
+export function compare(model: RateLimitModel, sustained: SustainedReport[], findings: Findings[]): { failures: Failure[]; notices: Failure[] } {
   const failures: Failure[] = [];
   const notices: Failure[] = [];
   for (const [i, s] of sustained.entries()) {
@@ -54,13 +56,13 @@ export function compare(contract: RateLimitContract, sustained: SustainedReport[
       detail: `run ${i + 1}: ${s.problems.join('; ')}`,
     });
   }
-  const [headerName, headerValue] = contract.refusal.header.split(':').map((p) => p.trim());
+  const [headerName, headerValue] = model.refusal.header.split(':').map((p) => p.trim());
   for (const f of findings) {
-    const expected = contract.characterization.paces.find((p) => p.requestsPerSecond === f.rps);
+    const expected = model.characterization.paces.find((p) => p.requestsPerSecond === f.rps);
     if (!expected) continue;
     const check = `rateLimit.pace${f.rps}`;
     if (!f.refusal) {
-      notices.push({ category: 'Unknown', check, message: `${f.sent.requests} requests at ${f.rps}/s were not refused; the contract expects a refusal after ${expected.refusedAfter}` });
+      notices.push({ category: 'Unknown', check, message: `${f.sent.requests} requests at ${f.rps}/s were not refused; the model expects a refusal after ${expected.refusedAfter}` });
       continue;
     }
     const low = expected.refusedAfter * (1 - expected.tolerance);
@@ -69,20 +71,20 @@ export function compare(contract: RateLimitContract, sustained: SustainedReport[
       notices.push({
         category: 'Blocked',
         check,
-        message: `refused after ${f.refusal.afterRequests} requests at ${f.rps}/s; the contract expects ${expected.refusedAfter} (${Math.round(low)} to ${Math.round(high)})`,
+        message: `refused after ${f.refusal.afterRequests} requests at ${f.rps}/s; the model expects ${expected.refusedAfter} (${Math.round(low)} to ${Math.round(high)})`,
       });
     }
-    if (f.refusal.status !== contract.refusal.status || (headerName && f.refusal.safetyNet !== headerValue)) {
+    if (f.refusal.status !== model.refusal.status || (headerName && f.refusal.safetyNet !== headerValue)) {
       notices.push({
         category: 'Blocked',
         check: 'rateLimit.refusal',
-        message: `the refusal at ${f.rps}/s was HTTP ${f.refusal.status} with ${headerName ?? 'no header'}: ${f.refusal.safetyNet ?? 'absent'}; the contract expects HTTP ${contract.refusal.status} with ${contract.refusal.header}`,
+        message: `the refusal at ${f.rps}/s was HTTP ${f.refusal.status} with ${headerName ?? 'no header'}: ${f.refusal.safetyNet ?? 'absent'}; the model expects HTTP ${model.refusal.status} with ${model.refusal.header}`,
       });
     }
     const lastProbe = f.probes.at(-1)?.afterMs ?? 0;
-    const minMs = contract.characterization.lastsAtLeastSeconds * 1000;
+    const minMs = model.characterization.lastsAtLeastSeconds * 1000;
     if (f.clearedAfterMs !== null && f.clearedAfterMs < minMs) {
-      notices.push({ category: 'Blocked', check: 'rateLimit.lasts', message: `the refusal at ${f.rps}/s cleared ${f.clearedAfterMs / 1000} s after it; the contract expects at least ${minMs / 1000} s` });
+      notices.push({ category: 'Blocked', check: 'rateLimit.lasts', message: `the refusal at ${f.rps}/s cleared ${f.clearedAfterMs / 1000} s after it; the model expects at least ${minMs / 1000} s` });
     } else if (f.clearedAfterMs === null && lastProbe < minMs) {
       notices.push({ category: 'Unknown', check: 'rateLimit.lasts', message: `the refusal at ${f.rps}/s was probed only to ${lastProbe / 1000} s` });
     }
@@ -95,8 +97,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const dir = args[0];
   if (!dir) throw new Error('usage: compare.ts <dir> [--out <dir>]');
   const outIndex = args.indexOf('--out');
-  const outDir = resolve(outIndex >= 0 ? args[outIndex + 1]! : '.sustained-load/compare');
-  const contract = JSON.parse(readFileSync(new URL('../../contract/rate-limit.json', import.meta.url), 'utf8')) as RateLimitContract;
+  const outDir = resolve(outIndex >= 0 ? args[outIndex + 1]! : '.rate-limit/compare');
+  const model = JSON.parse(readFileSync(new URL('../../research/rate-limit/model.json', import.meta.url), 'utf8')) as RateLimitModel;
   const sustained: SustainedReport[] = [];
   const findings: Findings[] = [];
   for (const entry of readdirSync(dir)) {
@@ -105,9 +107,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (existsSync(report)) sustained.push(JSON.parse(readFileSync(report, 'utf8')) as SustainedReport);
     if (existsSync(found)) findings.push(JSON.parse(readFileSync(found, 'utf8')) as Findings);
   }
-  const { failures, notices } = compare(contract, sustained, findings);
-  const expected = contract.characterization.paces.length;
-  if (findings.length < expected) notices.push({ category: 'Unknown', check: 'rateLimit.measured', message: `${findings.length} of ${expected} fixed-pace measurements finished` });
+  const { failures, notices } = compare(model, sustained, findings);
+  const expected = model.characterization.paces.length;
+  if (args.includes('--expect-paces') && findings.length < expected) notices.push({ category: 'Unknown', check: 'rateLimit.measured', message: `${findings.length} of ${expected} fixed-pace measurements finished` });
   const now = new Date().toISOString();
   const requests = sustained.reduce((n, s) => n + s.requests, 0) + findings.reduce((n, f) => n + f.sent.requests, 0);
   const report: Report = { startedAt: now, finishedAt: now, small: false, requests, passed: failures.length === 0, failures, notices, fillRates: null };

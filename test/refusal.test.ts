@@ -67,23 +67,24 @@ describe('the token bucket', () => {
     for (let i = 3; i < 6; i++) expect(starts[i]!).toBeGreaterThanOrEqual((i - 2) * 1000);
   });
 
-  it("keeps a default client's starts below each window where Airbnb refuses an IP", async () => {
-    const { margin, windows } = JSON.parse(readFileSync(new URL('../contract/rate-limit.json', import.meta.url), 'utf8')) as {
-      margin: number;
-      windows: { seconds: number; refusedAt: number }[];
+  it("keeps a default client's starts below each window of the rate-limit model, by the contract's margin", async () => {
+    const { paceMargin } = JSON.parse(readFileSync(new URL('../contract/sustained-load.json', import.meta.url), 'utf8')) as { paceMargin: number };
+    const { windows } = JSON.parse(readFileSync(new URL('../research/rate-limit/model.json', import.meta.url), 'utf8')) as {
+      windows: { seconds: number; limit: number; tolerance: number }[];
     };
     // Calendars, whose small responses keep 2,000 requests fast.
     const t = fakeTransport(() => ok('{"data":{"node":{"pdpAvailabilityCalendar":{"calendarMonths":[]}}}}'));
     const starts: number[] = [];
     await testClient(t, { clock: manualTime(), trace: (e) => e.type === 'request' && starts.push(e.at) }).calendars(ids(2000)).outcome();
     expect(starts).toHaveLength(2001);
-    for (const { seconds, refusedAt } of windows) {
+    for (const { seconds, limit, tolerance } of windows) {
       let most = 0;
       for (let i = 0, j = 0; i < starts.length; i++) {
         while (starts[i]! - starts[j]! >= seconds * 1000) j++;
         most = Math.max(most, i - j + 1);
       }
-      expect(most, `starts in ${seconds} s`).toBeLessThanOrEqual(refusedAt * margin);
+      // The lowest the limit has been seen to be, less the margin.
+      expect(most, `starts in ${seconds} s`).toBeLessThanOrEqual(limit * (1 - tolerance) * paceMargin);
     }
   });
 });

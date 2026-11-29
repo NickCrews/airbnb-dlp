@@ -1,0 +1,131 @@
+[
+ {
+  "name": "pace-9",
+  "phases": [
+   {
+    "rps": 9
+   }
+  ],
+  "maxSeconds": 300
+ },
+ {
+  "name": "pace-10",
+  "phases": [
+   {
+    "rps": 10
+   }
+  ],
+  "maxSeconds": 300
+ },
+ {
+  "name": "pace-11",
+  "phases": [
+   {
+    "rps": 11
+   }
+  ],
+  "maxSeconds": 300
+ },
+ {
+  "name": "pace-12",
+  "phases": [
+   {
+    "rps": 12
+   }
+  ],
+  "maxSeconds": 300
+ },
+ {
+  "name": "burst100-wait3",
+  "phases": [
+   {
+    "rps": 20,
+    "requests": 100
+   },
+   {
+    "waitSeconds": 3
+   },
+   {
+    "rps": 20
+   }
+  ],
+  "maxSeconds": 90
+ },
+ {
+  "name": "burst100-wait6",
+  "phases": [
+   {
+    "rps": 20,
+    "requests": 100
+   },
+   {
+    "waitSeconds": 6
+   },
+   {
+    "rps": 20
+   }
+  ],
+  "maxSeconds": 90
+ },
+ {
+  "name": "burst100-wait9",
+  "phases": [
+   {
+    "rps": 20,
+    "requests": 100
+   },
+   {
+    "waitSeconds": 9
+   },
+   {
+    "rps": 20
+   }
+  ],
+  "maxSeconds": 90
+ },
+ {
+  "name": "burst100-wait12",
+  "phases": [
+   {
+    "rps": 20,
+    "requests": 100
+   },
+   {
+    "waitSeconds": 12
+   },
+   {
+    "rps": 20
+   }
+  ],
+  "maxSeconds": 90
+ },
+ {
+  "name": "burst100-wait15",
+  "phases": [
+   {
+    "rps": 20,
+    "requests": 100
+   },
+   {
+    "waitSeconds": 15
+   },
+   {
+    "rps": 20
+   }
+  ],
+  "maxSeconds": 90
+ },
+ {
+  "name": "mixed-20",
+  "phases": [
+   {
+    "rps": 20,
+    "operations": [
+     "listing",
+     "calendar"
+    ]
+   }
+  ],
+  "maxSeconds": 90
+ }
+]
