@@ -6,11 +6,11 @@
 #
 #   gh workflow run sustained-load.yml [-f runners=5] [-f ids=500] [-f diagnose=true]
 #
-# `diagnose` adds a sweep: one runner per fixed pace sends listing requests
-# without the client's pacing until Airbnb refuses one, then probes for up to
-# 30 minutes to measure how long the refusal lasts
-# (scripts/sustained-load/diagnose.ts). It also runs on a pull request that
-# changes the diagnostic.
+# `diagnose` adds the live check's fixed-pace measurements: one runner per
+# pace sends listing requests without the client's pacing until Airbnb refuses
+# one, then probes for 10 minutes (scripts/sustained-load/diagnose.ts), and a
+# last job compares them with contract/rate-limit.json. It also runs on a pull
+# request that changes the scripts.
 name: Sustained load
 on:
   workflow_dispatch:
@@ -68,7 +68,7 @@ jobs:
           echo "runners=$(jq -cn --argjson n "$RUNNERS" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
           diagnose=false
           if [ "$DIAGNOSE" = true ]; then diagnose=true; fi
-          if [ "$EVENT" = pull_request ] && gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -q '^scripts/sustained-load/diagnose.ts$'; then
+          if [ "$EVENT" = pull_request ] && gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -Eq '^scripts/sustained-load/(diagnose|compare).ts$'; then
             diagnose=true
           fi
           echo "diagnose=$diagnose" >> "$GITHUB_OUTPUT"
@@ -116,7 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rps: ['4.25', '7', '14']
+        rps: ['7', '20']
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -124,7 +124,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Diagnose
-        run: node scripts/sustained-load/diagnose.ts --rps "${{ matrix.rps }}" --out diagnose-out
+        run: node scripts/sustained-load/diagnose.ts --rps "${{ matrix.rps }}" --duration 300 --probes 15,600 --out diagnose-out
       - if: always()
         run: cat diagnose-out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
@@ -134,3 +134,19 @@ jobs:
           path: diagnose-out/
           retention-days: 90
           if-no-files-found: ignore
+
+  compare:
+    needs: [run, diagnose]
+    if: always() && needs.diagnose.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/download-artifact@v5
+        with: { pattern: sustained-load-*, path: measurements }
+      - run: node scripts/sustained-load/compare.ts measurements --out compare-out --strict
+      - if: always()
+        run: cat compare-out/log.txt >> "$GITHUB_STEP_SUMMARY" || true

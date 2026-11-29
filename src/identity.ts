@@ -38,5 +38,5 @@ export const JSON_HEADERS: Readonly<Record<string, string>> = {
 export const INITIAL_REQUESTS_PER_SECOND = 2;
 export const DEFAULT_REQUESTS_PER_SECOND = 20;
 export const DEFAULT_CONCURRENCY = 8;
-export const DEFAULT_BURST = 60;
+export const DEFAULT_BURST = 40;
 export const DEFAULT_SUSTAINED_REQUESTS_PER_SECOND = 3.3;

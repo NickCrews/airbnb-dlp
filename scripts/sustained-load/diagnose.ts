@@ -9,6 +9,7 @@
  *
  * --rps       the fixed pace, in requests a second.
  * --duration  the longest it sends at that pace, in seconds. Default: 480.
+ * --probes    seconds after the refusal to probe at, comma-separated. Default: 15,60,300,600,1200,1800.
  * --out       default .sustained-load/diagnose. Writes findings.json, summary.md and
  *             exchanges.json.gz: the first refused exchange and every probe, bodies included.
  *
@@ -41,7 +42,7 @@ const areaId = flag('--area') ?? 'anchorage-ak';
 const durationMs = Number(flag('--duration') ?? 480) * 1000;
 const outDir = resolve(flag('--out') ?? '.sustained-load/diagnose');
 /** Probe times after the first refusal. */
-const PROBES_MS = [15_000, 60_000, 300_000, 600_000, 1_200_000, 1_800_000];
+const PROBES_MS = (flag('--probes') ?? '15,60,300,600,1200,1800').split(',').map((s) => Number(s) * 1000);
 const CONCURRENCY = 8;
 const WINDOW_MS = 60_000;
 

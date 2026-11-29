@@ -2,8 +2,14 @@ name: Live check
 on:
   schedule:
     - cron: '17 */4 * * *'
+    # Once a day, the rate-limit jobs instead of the live check.
+    - cron: '47 7 * * *'
   workflow_dispatch:
     inputs:
+      rate_limit:
+        description: Measures Airbnb's rate limit (the rate-limit jobs) instead of running the live check
+        type: boolean
+        default: false
       file_from_run:
         description: >-
           Files an issue from an earlier live-check run instead of running the
@@ -25,7 +31,7 @@ jobs:
     name: live-check (${{ matrix.runtime }})
     # Filing from an earlier run sends nothing to airbnb.com, which may have
     # just answered with a 429.
-    if: inputs.file_from_run == ''
+    if: inputs.file_from_run == '' && !inputs.rate_limit && github.event.schedule != '47 7 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -85,12 +91,74 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+  # Measures Airbnb's refusal of one IP address, each measurement on a runner
+  # of its own: a default client's sustained batch (scripts/sustained-load/run.ts),
+  # and listing requests at fixed paces until Airbnb refuses one
+  # (scripts/sustained-load/diagnose.ts). Each fixed-pace runner's IP is
+  # refused for at least ten minutes afterwards, so this runs once a day.
+  rate-limit-measure:
+    name: rate limit (${{ matrix.measure }})
+    if: inputs.rate_limit || github.event.schedule == '47 7 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        measure: [client, '7', '20']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Measure
+        env:
+          MEASURE: ${{ matrix.measure }}
+        run: |
+          if [ "$MEASURE" = client ]; then
+            node scripts/sustained-load/run.ts --out rate-limit-out || true
+          else
+            node scripts/sustained-load/diagnose.ts --rps "$MEASURE" --duration 300 --probes 15,600 --out rate-limit-out
+          fi
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: rate-limit-${{ matrix.measure }}
+          path: rate-limit-out/
+          retention-days: 90
+          if-no-files-found: ignore
+
+  # Compares the measurements with contract/rate-limit.json and writes them as
+  # a live-check report, which file-issues files: a failed sustained batch as a
+  # failure, a refusal that moved as a notice.
+  rate-limit:
+    name: rate limit
+    needs: rate-limit-measure
+    if: always() && needs.rate-limit-measure.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, package-manager-cache: false }
+      - uses: actions/download-artifact@v5
+        with: { pattern: rate-limit-*, path: rate-limit-in }
+      - run: node scripts/sustained-load/compare.ts rate-limit-in --out .live-check/out
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: live-check-report-rate-limit
+          path: |
+            .live-check/out/report.json
+            .live-check/out/log.txt
+          retention-days: 90
+          if-no-files-found: ignore
+
   file-issues:
     name: file issues
-    needs: run
+    needs: [run, rate-limit]
     if: >-
       always() &&
-      ((github.event_name == 'schedule' && (needs.run.result == 'success' || needs.run.result == 'failure')) || inputs.file_from_run != '')
+      ((github.event_name == 'schedule' && (needs.run.result == 'success' || needs.run.result == 'failure' || needs.rate-limit.result == 'success')) || inputs.file_from_run != '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
