@@ -6,9 +6,9 @@
 #
 #   gh workflow run sustained-load.yml [-f runners=5] [-f ids=500] [-f diagnose=true]
 #
-# `diagnose` adds a job on a runner of its own that provokes a refusal without
-# the client's pacing and probes it for up to 10 minutes, to tell a rate limit,
-# an invalidated key, a session and a refused IP apart
+# `diagnose` adds a sweep: one runner per fixed pace sends listing requests
+# without the client's pacing until Airbnb refuses one, then probes for up to
+# 30 minutes to measure how long the refusal lasts
 # (scripts/sustained-load/diagnose.ts). It also runs on a pull request that
 # changes the diagnostic.
 name: Sustained load
@@ -106,12 +106,17 @@ jobs:
           if-no-files-found: ignore
 
   diagnose:
+    name: diagnose at ${{ matrix.rps }}/s
     needs: plan
     if: needs.plan.outputs.diagnose == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        rps: ['2.5', '3', '4', '6', '10']
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -119,13 +124,13 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Diagnose
-        run: node scripts/sustained-load/diagnose.ts --out diagnose-out
+        run: node scripts/sustained-load/diagnose.ts --rps "${{ matrix.rps }}" --out diagnose-out
       - if: always()
         run: cat diagnose-out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: sustained-load-diagnose
+          name: sustained-load-diagnose-${{ matrix.rps }}
           path: diagnose-out/
           retention-days: 90
           if-no-files-found: ignore

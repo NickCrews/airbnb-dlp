@@ -1,0 +1,21 @@
+{
+  "comment": "Airbnb's refusal of one IP address, as measured from GitHub's ubuntu-latest runners by scripts/sustained-load/. DEFAULT_REQUESTS_PER_MINUTE in src/identity.ts is set from it.",
+  "measuredAt": "2026-11-29",
+  "runs": ["https://github.com/NickCrews/airbnb-dlp/actions/runs/46210458357"],
+  "safe": {
+    "requestsPerMinute": 120,
+    "evidence": "5 of 5 runners: 1,090 requests each in 544 s (search, 500 listings, 500 calendars), every one a 200, with 120 in the last rolling minute"
+  },
+  "refused": {
+    "requests": 227,
+    "seconds": 21,
+    "evidence": "90 search requests, then listing requests at 20/s: the 227th was refused"
+  },
+  "refusal": {
+    "status": 401,
+    "header": "x-airbnb-safety-net: True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
+    "covers": "every GraphQL operation, with the same key, a freshly fetched key (the same value) and a new transport; /rooms pages and the homepage still return 200",
+    "lastsAtLeastSeconds": 600
+  }
+}

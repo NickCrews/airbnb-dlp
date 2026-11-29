@@ -25,12 +25,6 @@ const SLOW_START_FACTOR = 1.1;
 const ADDITIVE_INCREASE = 0.5;
 /** The rolling window that `perMinute` counts starts over. */
 export const WINDOW_MS = 60_000;
-/** The lowest a refusal takes the per-minute limit. */
-export const MIN_PER_MINUTE = 20;
-/** A refusal sets the per-minute limit to this share of the starts in the minute before it. */
-const WINDOW_DECREASE = 0.8;
-/** Per-minute limit regained per healthy response after a refusal. */
-const WINDOW_INCREASE = 0.1;
 
 /**
  * One request budget for a client: a spacing between request starts that
@@ -46,9 +40,7 @@ const WINDOW_INCREASE = 0.1;
  *
  * Airbnb also limits how many requests an IP address makes in a rolling
  * minute, so starts are counted over a sliding window as well: short bursts go
- * at the pace, sustained load at the per-minute limit. A refusal of the client
- * (`refused`) lowers that limit below the starts that led to it, pauses every
- * request, and lets one request at a time through until one succeeds.
+ * at the pace, sustained load at the per-minute limit.
  */
 export class Scheduler {
   private rate: number;
@@ -64,11 +56,9 @@ export class Scheduler {
   private nextAt = -Infinity;
   private pumping = false;
   private readonly clock: Clock;
-  private readonly maxPerMinute: number;
-  private perMinute: number;
+  private readonly perMinute: number;
   /** Start times within the last WINDOW_MS, oldest first. */
   private starts: number[] = [];
-  private probing = false;
 
   constructor(clock: Clock, ceiling: number, concurrency: number, options: PaceOptions = {}) {
     this.clock = clock;
@@ -78,8 +68,7 @@ export class Scheduler {
     this.slowStartUntil = ceiling;
     this.onPace = options.onPace;
     this.concurrency = concurrency;
-    this.maxPerMinute = options.perMinute ?? Infinity;
-    this.perMinute = this.maxPerMinute;
+    this.perMinute = options.perMinute ?? Infinity;
   }
 
   /** The current pace, in requests a second. */
@@ -87,23 +76,8 @@ export class Scheduler {
     return this.rate;
   }
 
-  /** The current limit on starts in a rolling minute. */
-  get requestsPerMinute(): number {
-    return Math.floor(this.perMinute);
-  }
-
-  /** Whether requests go one at a time while the client probes a refusal. */
-  get isProbing(): boolean {
-    return this.probing;
-  }
-
   /** A response Airbnb served normally: speed up. */
   succeeded(): void {
-    if (this.probing) {
-      this.probing = false;
-      void this.pump();
-    }
-    this.perMinute = Math.min(this.maxPerMinute, this.perMinute + WINDOW_INCREASE);
     const next = this.rate < this.slowStartUntil ? this.rate * SLOW_START_FACTOR : this.rate + ADDITIVE_INCREASE / this.rate;
     this.rate = Math.min(this.ceiling, next);
     if (this.rate >= this.reportedRate * 1.1 || (this.rate === this.ceiling && this.reportedRate < this.ceiling)) {
@@ -121,21 +95,6 @@ export class Scheduler {
     this.onPace?.(this.rate, 'rate-limited', pauseMs);
   }
 
-  /**
-   * A refusal of the client rather than of one request. `first` marks the
-   * first refusal since the last success: it also lowers the per-minute limit
-   * below the starts in the minute before it. Every request is held for
-   * `pauseMs`, then they go one at a time until one succeeds.
-   */
-  refused(pauseMs: number, first: boolean): void {
-    if (first) {
-      const recent = this.recentStarts();
-      this.perMinute = Math.max(MIN_PER_MINUTE, Math.floor(Math.min(this.perMinute, recent) * WINDOW_DECREASE));
-    }
-    this.probing = true;
-    this.rateLimited(pauseMs);
-  }
-
   private recentStarts(): number {
     const since = this.clock.now() - WINDOW_MS;
     while (this.starts.length > 0 && this.starts[0]! <= since) this.starts.shift();
@@ -145,9 +104,8 @@ export class Scheduler {
   /** How long until the per-minute limit allows another start. */
   private windowWait(): number {
     const count = this.recentStarts();
-    const limit = Math.floor(this.perMinute);
-    if (count < limit) return 0;
-    return this.starts[count - limit]! + WINDOW_MS - this.clock.now();
+    if (count < this.perMinute) return 0;
+    return this.starts[count - this.perMinute]! + WINDOW_MS - this.clock.now();
   }
 
   /** Resolves with a release function once a request may start. */
@@ -211,7 +169,7 @@ export class Scheduler {
     if (this.pumping) return;
     this.pumping = true;
     try {
-      while (this.active < (this.probing ? 1 : this.concurrency) && this.hasWaiters()) {
+      while (this.active < this.concurrency && this.hasWaiters()) {
         const wait = Math.max(this.nextAt - this.clock.now(), this.windowWait());
         if (wait > 0) {
           await this.clock.sleep(wait, new AbortController().signal);

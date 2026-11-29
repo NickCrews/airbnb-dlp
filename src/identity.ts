@@ -28,11 +28,11 @@ export const JSON_HEADERS: Readonly<Record<string, string>> = {
  * estimates of Airbnb's limit; callers can only lower them. The live check and
  * the benchmark run at these defaults.
  *
- * DEFAULT_REQUESTS_PER_MINUTE is an estimate of Airbnb's limit, which starts
- * refusing an IP address at about 130 requests in a rolling minute; from
- * GitHub's runners the refusals are HTTP 401s on every GraphQL operation. A
- * client starts no more than this many requests in any minute, and fewer after
- * a refusal (src/scheduler.ts, src/refusal.ts).
+ * DEFAULT_REQUESTS_PER_MINUTE is measured (contract/rate-limit.json): from
+ * GitHub's runners, 120 requests in every rolling minute ran 1,090 requests
+ * with no refusal, and 227 requests in 21 seconds turned on Airbnb's safety
+ * net, a 401 on every API operation for longer than ten minutes. A client
+ * starts no more than this many requests in any minute.
  */
 export const INITIAL_REQUESTS_PER_SECOND = 2;
 export const DEFAULT_REQUESTS_PER_SECOND = 20;

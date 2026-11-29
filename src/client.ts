@@ -1,6 +1,5 @@
 import type { ClientContext } from './call.ts';
 import { startBatch, startResultBatch } from './call.ts';
-import { RefusalGuard } from './refusal.ts';
 import { Scheduler } from './scheduler.ts';
 import { systemClock, systemRandom } from './defaults.ts';
 import { DEFAULT_CONCURRENCY, DEFAULT_REQUESTS_PER_MINUTE, DEFAULT_REQUESTS_PER_SECOND, INITIAL_REQUESTS_PER_SECOND } from './identity.ts';
@@ -50,7 +49,6 @@ export function makeCreateClient(defaultTransport: (() => Transport) | null) {
       clock,
       random: options.random ?? systemRandom,
       scheduler,
-      refusals: new RefusalGuard(),
       currency: options.currency ?? 'USD',
       concurrency,
       nextCallId: () => ++callIds,
