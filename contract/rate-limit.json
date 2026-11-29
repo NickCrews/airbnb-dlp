@@ -5,7 +5,8 @@
     "https://github.com/NickCrews/airbnb-dlp/actions/runs/46210458357",
     "https://github.com/NickCrews/airbnb-dlp/actions/runs/46211657863",
     "https://github.com/NickCrews/airbnb-dlp/actions/runs/46214531374",
-    "https://github.com/NickCrews/airbnb-dlp/actions/runs/46217711656"
+    "https://github.com/NickCrews/airbnb-dlp/actions/runs/46217711656",
+    "https://github.com/NickCrews/airbnb-dlp/actions/runs/46220756341"
   ],
   "margin": 0.85,
   "windows": [
@@ -79,6 +80,12 @@
     },
     {
       "requestsPerSecond": 7,
+      "seconds": 180,
+      "requests": 1263,
+      "refusedAfter": 1263
+    },
+    {
+      "requestsPerSecond": 7,
       "seconds": 182,
       "requests": 1274,
       "refusedAfter": 1274
@@ -97,6 +104,12 @@
     },
     {
       "requestsPerSecond": 20,
+      "seconds": 7,
+      "requests": 131,
+      "refusedAfter": 131
+    },
+    {
+      "requestsPerSecond": 20,
       "seconds": 9,
       "requests": 140,
       "refusedAfter": 140
@@ -110,7 +123,7 @@
     }
   ],
   "defaultClient": {
-    "evidence": "5 of 5 runners at a bucket of 60 refilled at 3.3/s: 1,092 requests each in 314 s (3.48/s), every one a 200"
+    "evidence": "5 of 5 runners at a bucket of 40 refilled at 3.3/s: 1,092 requests each in 320 s (3.42/s), every one a 200"
   },
   "refusal": {
     "status": 401,
