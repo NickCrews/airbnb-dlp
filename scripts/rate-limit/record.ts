@@ -79,7 +79,8 @@ export function fromTrace(trace: TraceEvent[], run: string, name: string): Obser
   for (const e of trace) if (e.type === 'response') responses.set(e.request * 100 + e.attempt, e.status);
   const requests = trace.flatMap((e) => (e.type === 'request' ? [e] : []));
   const t0 = requests[0]?.at ?? 0;
-  const sends: Send[] = requests.map((e) => ({ at: e.at - t0, status: responses.get(e.request * 100 + e.attempt) ?? 0 }));
+  const operation = (url: string) => /\/api\/v3\/([^/]+)/.exec(new URL(url).pathname)?.[1] ?? 'page';
+  const sends: Send[] = requests.map((e) => ({ at: e.at - t0, status: responses.get(e.request * 100 + e.attempt) ?? 0, operation: operation(e.url) }));
   const counts = windowCounts(sends);
   const first = sends.find((s) => s.status !== 200);
   return {

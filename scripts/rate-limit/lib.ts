@@ -7,6 +7,10 @@
  * when no log ever had more than C requests in a T-second window without a
  * refusal (`maxAccepted[T] <= C`), and every refusal it is meant to explain
  * came with more than C in the T seconds up to it (`atRefusal[T] > C`).
+ *
+ * Requests are counted per operation: alternating listing and calendar
+ * requests at 20 a second ran 395 of each before a refusal, where listing
+ * requests alone at 10 a second are refused after about 220.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -50,23 +54,30 @@ export interface WindowCounts {
 /** A refusal: any status other than 200, or no response. */
 export const refused = (s: Send) => s.status !== 200;
 
+const operationOf = (s: Send) => s.operation ?? 'listing';
+
+/** Counts per operation: the most of one operation in a window, and the refused operation's count up to the refusal. */
 export function windowCounts(sends: Send[], windowsS: number[] = WINDOWS_S): WindowCounts {
   const sorted = [...sends].sort((a, b) => a.at - b.at);
   const first = sorted.findIndex(refused);
   const accepted = first < 0 ? sorted : sorted.slice(0, first);
+  const byOperation = new Map<string, Send[]>();
+  for (const s of accepted) byOperation.set(operationOf(s), [...(byOperation.get(operationOf(s)) ?? []), s]);
   const maxAccepted: Record<string, number> = {};
   const atRefusal: Record<string, number> | null = first < 0 ? null : {};
   for (const t of windowsS) {
     const ms = t * 1000;
     let most = 0;
-    for (let i = 0, j = 0; i < accepted.length; i++) {
-      while (accepted[i]!.at - accepted[j]!.at >= ms) j++;
-      most = Math.max(most, i - j + 1);
+    for (const list of byOperation.values()) {
+      for (let i = 0, j = 0; i < list.length; i++) {
+        while (list[i]!.at - list[j]!.at >= ms) j++;
+        most = Math.max(most, i - j + 1);
+      }
     }
     maxAccepted[t] = most;
     if (atRefusal) {
-      const end = sorted[first]!.at;
-      atRefusal[t] = sorted.slice(0, first + 1).filter((s) => s.at > end - ms).length;
+      const last = sorted[first]!;
+      atRefusal[t] = sorted.slice(0, first + 1).filter((s) => s.at > last.at - ms && operationOf(s) === operationOf(last)).length;
     }
   }
   return { maxAccepted, atRefusal };

@@ -1,58 +1,6 @@
 [
  {
-  "name": "pace-9",
-  "phases": [
-   {
-    "rps": 9
-   }
-  ],
-  "maxSeconds": 300
- },
- {
-  "name": "pace-10",
-  "phases": [
-   {
-    "rps": 10
-   }
-  ],
-  "maxSeconds": 300
- },
- {
-  "name": "pace-11",
-  "phases": [
-   {
-    "rps": 11
-   }
-  ],
-  "maxSeconds": 300
- },
- {
-  "name": "pace-12",
-  "phases": [
-   {
-    "rps": 12
-   }
-  ],
-  "maxSeconds": 300
- },
- {
-  "name": "burst100-wait3",
-  "phases": [
-   {
-    "rps": 20,
-    "requests": 100
-   },
-   {
-    "waitSeconds": 3
-   },
-   {
-    "rps": 20
-   }
-  ],
-  "maxSeconds": 90
- },
- {
-  "name": "burst100-wait6",
+  "name": "burst100-wait6-a",
   "phases": [
    {
     "rps": 20,
@@ -68,14 +16,14 @@
   "maxSeconds": 90
  },
  {
-  "name": "burst100-wait9",
+  "name": "burst100-wait6-b",
   "phases": [
    {
     "rps": 20,
     "requests": 100
    },
    {
-    "waitSeconds": 9
+    "waitSeconds": 6
    },
    {
     "rps": 20
@@ -84,14 +32,14 @@
   "maxSeconds": 90
  },
  {
-  "name": "burst100-wait12",
+  "name": "burst100-wait7",
   "phases": [
    {
     "rps": 20,
     "requests": 100
    },
    {
-    "waitSeconds": 12
+    "waitSeconds": 7
    },
    {
     "rps": 20
@@ -100,14 +48,14 @@
   "maxSeconds": 90
  },
  {
-  "name": "burst100-wait15",
+  "name": "burst100-wait8",
   "phases": [
    {
     "rps": 20,
     "requests": 100
    },
    {
-    "waitSeconds": 15
+    "waitSeconds": 8
    },
    {
     "rps": 20
@@ -116,16 +64,15 @@
   "maxSeconds": 90
  },
  {
-  "name": "mixed-20",
+  "name": "calendar-pace-12",
   "phases": [
    {
-    "rps": 20,
+    "rps": 12,
     "operations": [
-     "listing",
      "calendar"
     ]
    }
   ],
-  "maxSeconds": 90
+  "maxSeconds": 120
  }
 ]

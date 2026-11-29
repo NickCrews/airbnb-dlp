@@ -1,17 +1,23 @@
 {
-  "comment": "The current model of how Airbnb refuses one IP address, from research/rate-limit/observations.json. Edited by hand as the observations change; test/rate-limit.test.ts checks that it agrees with every observation and that a default client stays below contract/sustained-load.json's paceMargin of every window. scripts/rate-limit/analyze.ts shows which windows the observations allow.",
+  "comment": "The current model of how Airbnb refuses one IP address, from research/rate-limit/observations.json. Edited by hand as the observations change; test/rate-limit.test.ts checks that it agrees with every observation except those listed in `unexplained`, and that a default client stays below contract/sustained-load.json's paceMargin of every window. Counts are per GraphQL operation. scripts/rate-limit/analyze.ts shows what the observations say about each window length.",
   "windows": [
     {
       "seconds": 12,
       "limit": 125,
       "tolerance": 0.12,
-      "why": "refusals at 14 and 20/s came at 122 to 140 requests within 9 s; 10/s at 216 requests, 121 in the last 12 s; 7/s never reached it"
+      "why": "most refusals at 10 to 20 listing requests a second came with 116 to 140 in the 12 s before them; the most any IP sent in 12 s unrefused is 139. A steady 10 a second sits on the edge: one IP was refused 22 s in, another lasted 40 s"
     },
     {
       "seconds": 300,
       "limit": 1265,
       "tolerance": 0.03,
-      "why": "paces from 4.25 to 7/s were refused at 1,263 to 1,286 requests, 4.25/s 298 s in; 4/s sent 1,200 in every 300 s unrefused"
+      "why": "paces from 4.25 to 9 a second were refused at 1,263 to 1,286 requests, 4.25 a second 298 s in; 4 a second sent 1,200 in every 300 s unrefused"
+    }
+  ],
+  "unexplained": [
+    {
+      "observation": "burst100-wait6@46239120848",
+      "why": "100 requests at 20 a second, 6 s with none, then refused 30 requests later: 83 in the 12 s before, 130 in the 16 s. Bursts with waits of 3, 9, 12 and 15 s fit the 12 s window. Either a burst is remembered longer than 12 s on some IPs, or this runner's IP had sent requests before the experiment"
     }
   ],
   "refusal": {
@@ -38,8 +44,9 @@
     "lastsAtLeastSeconds": 600
   },
   "open": [
-    "the short window's length: anything from 9 to 14 s fits so far",
-    "whether every operation shares one count, and whether HTML pages count",
+    "whether burst100-wait6 repeats: a burst's memory may outlast the 12 s window, or that IP had earlier traffic",
+    "the calendar operation's own limits: calendars alternated with listings did not count toward the listing limit",
+    "whether search and HTML pages count, and toward which operation",
     "how long a refusal lasts: none has cleared within 30 minutes",
     "whether the count is per IP address or per IP address and TLS fingerprint"
   ]

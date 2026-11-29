@@ -5,7 +5,8 @@ import { WINDOWS_S, fixedPaceSends, windowCounts } from '../scripts/rate-limit/l
 import type { Observations } from '../scripts/rate-limit/record.ts';
 
 const read = <T>(path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as T;
-const model = read<RateLimitModel & { windows: { seconds: number; limit: number; tolerance: number }[] }>('../research/rate-limit/model.json');
+const model = read<RateLimitModel & { windows: { seconds: number; limit: number; tolerance: number }[]; unexplained: { observation: string }[] }>('../research/rate-limit/model.json');
+const label = (o: { name: string; run: string }) => `${o.name}@${o.run.split('/').pop()}`;
 const { observations } = read<Observations>('../research/rate-limit/observations.json');
 
 describe('window counts', () => {
@@ -22,8 +23,11 @@ describe('the rate-limit model', () => {
     for (const w of model.windows) expect(WINDOWS_S).toContain(w.seconds);
   });
 
-  it('agrees with every observation: no window exceeded without a refusal, and every refusal explained by a window', () => {
+  it('agrees with every observation it does not list as unexplained: no window exceeded without a refusal, and every refusal explained by a window', () => {
+    const unexplained = new Set(model.unexplained.map((u) => u.observation));
+    for (const u of unexplained) expect(observations.map(label), `unexplained ${u} is not an observation`).toContain(u);
     for (const o of observations) {
+      if (unexplained.has(label(o))) continue;
       for (const w of model.windows) {
         expect(o.maxAccepted[w.seconds], `${o.name} (${o.run}) sent more than ${w.limit} in ${w.seconds} s unrefused`).toBeLessThanOrEqual(w.limit * (1 + w.tolerance));
       }
