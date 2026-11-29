@@ -116,7 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rps: ['4.5', '5', '5.5', '20']
+        rps: ['4.25', '7', '14']
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4

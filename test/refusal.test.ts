@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Scheduler } from '../src/scheduler.ts';
 import { manualClock } from '../src/testing/index.ts';
+import type { Clock } from '../src/types.ts';
 import { LISTING_JSON, fakeTransport, ok, testClient } from './helpers.ts';
 
 const tick = () => new Promise((r) => setImmediate(r));
@@ -11,6 +13,45 @@ const SAFETY_NET = {
   headers: { 'x-airbnb-safety-net': 'True', 'content-type': 'application/json;charset=utf-8' },
   body: '{"error_code":401,"error":"authentication_required","error_message":"Please login to continue.","redirect_url":"/login?safety-net=true"}',
 };
+
+/**
+ * Virtual time: concurrent sleeps run side by side, as real timers do. Once
+ * nothing else is pending, time jumps to the earliest deadline.
+ */
+function manualTime(): Clock {
+  let now = Date.UTC(2026, 10, 26);
+  let timers: { at: number; resolve: () => void }[] = [];
+  let scheduled = false;
+  const fire = () => {
+    scheduled = false;
+    if (timers.length === 0) return;
+    now = Math.max(now, Math.min(...timers.map((t) => t.at)));
+    const due = timers.filter((t) => t.at <= now);
+    timers = timers.filter((t) => t.at > now);
+    for (const t of due) t.resolve();
+    schedule();
+  };
+  const schedule = () => {
+    if (!scheduled) {
+      scheduled = true;
+      setImmediate(fire);
+    }
+  };
+  return {
+    now: () => now,
+    sleep: (ms, signal) =>
+      new Promise<void>((resolve, reject) => {
+        if (signal.aborted) return reject(signal.reason);
+        const timer = { at: now + Math.max(0, ms), resolve };
+        signal.addEventListener('abort', () => {
+          timers = timers.filter((t) => t !== timer);
+          reject(signal.reason);
+        }, { once: true });
+        timers.push(timer);
+        schedule();
+      }),
+  };
+}
 
 describe('the token bucket', () => {
   it('lets a burst through at the pace, then starts at the refill rate', async () => {
@@ -26,13 +67,23 @@ describe('the token bucket', () => {
     for (let i = 3; i < 6; i++) expect(starts[i]!).toBeGreaterThanOrEqual((i - 2) * 1000);
   });
 
-  it('holds a default client to a burst of 60, then 4 requests a second', async () => {
-    const t = fakeTransport(() => ok(LISTING_JSON));
+  it("keeps a default client's starts below each window where Airbnb refuses an IP", async () => {
+    const { margin, windows } = JSON.parse(readFileSync(new URL('../contract/rate-limit.json', import.meta.url), 'utf8')) as {
+      margin: number;
+      windows: { seconds: number; refusedAt: number }[];
+    };
+    // Calendars, whose small responses keep 2,000 requests fast.
+    const t = fakeTransport(() => ok('{"data":{"node":{"pdpAvailabilityCalendar":{"calendarMonths":[]}}}}'));
     const starts: number[] = [];
-    await testClient(t, { trace: (e) => e.type === 'request' && starts.push(e.at) }).listings(ids(300)).outcome();
-    // No window of n starts is shorter than a full bucket allows.
-    for (const n of [61, 100, 200, 300]) {
-      for (let i = n - 1; i < starts.length; i++) expect(starts[i]! - starts[i - n + 1]!).toBeGreaterThanOrEqual(((n - 60) / 4) * 1000 - 1);
+    await testClient(t, { clock: manualTime(), trace: (e) => e.type === 'request' && starts.push(e.at) }).calendars(ids(2000)).outcome();
+    expect(starts).toHaveLength(2001);
+    for (const { seconds, refusedAt } of windows) {
+      let most = 0;
+      for (let i = 0, j = 0; i < starts.length; i++) {
+        while (starts[i]! - starts[j]! >= seconds * 1000) j++;
+        most = Math.max(most, i - j + 1);
+      }
+      expect(most, `starts in ${seconds} s`).toBeLessThanOrEqual(refusedAt * margin);
     }
   });
 });

@@ -111,7 +111,8 @@ export class Scheduler {
   private bucketWait(): number {
     const tokens = this.refill();
     if (tokens >= 1) return 0;
-    return ((1 - tokens) / this.bucket!.sustained) * 1000;
+    // Whole milliseconds: a fraction can be lost against the clock's value and never pass.
+    return Math.ceil(((1 - tokens) / this.bucket!.sustained) * 1000);
   }
 
   /** Resolves with a release function once a request may start. */

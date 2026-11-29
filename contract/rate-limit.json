@@ -1,16 +1,32 @@
 {
-  "comment": "Airbnb's refusal of one IP address, as measured from GitHub's ubuntu-latest runners by scripts/sustained-load/. DEFAULT_BURST and DEFAULT_SUSTAINED_REQUESTS_PER_SECOND in src/identity.ts are set below the bucket it describes.",
+  "comment": "Airbnb's refusal of one IP address, as measured from GitHub's ubuntu-latest runners by scripts/sustained-load/. DEFAULT_BURST and DEFAULT_SUSTAINED_REQUESTS_PER_SECOND in src/identity.ts keep a default client's starts at or below `margin` of each window's refusal count; test/refusal.test.ts checks it.",
   "measuredAt": "2026-11-29",
   "runs": [
     "https://github.com/NickCrews/airbnb-dlp/actions/runs/46210458357",
-    "https://github.com/NickCrews/airbnb-dlp/actions/runs/46211657863"
+    "https://github.com/NickCrews/airbnb-dlp/actions/runs/46211657863",
+    "https://github.com/NickCrews/airbnb-dlp/actions/runs/46214531374"
   ],
-  "model": {
-    "kind": "token bucket",
-    "burst": 94,
-    "refillPerSecond": 5.5,
-    "fit": "burst + seconds to refusal x refill matches the refused count at every pace that was refused"
-  },
+  "margin": 0.85,
+  "windows": [
+    {
+      "seconds": 10,
+      "refusedAt": 140,
+      "evidence": "20/s: refused at 140 in 9 s; and at the 137th listing request 10 s after 90 search requests",
+      "certainty": "inferred from two runs at 20/s"
+    },
+    {
+      "seconds": 30,
+      "refusedAt": 215,
+      "evidence": "10/s: refused at 216 in 22 s, while 6/s ran 180 in every 30 s for over 3 minutes",
+      "certainty": "inferred from one run"
+    },
+    {
+      "seconds": 300,
+      "refusedAt": 1264,
+      "evidence": "4.5, 5, 5.5 and 6/s were each refused at 1,264 to 1,286 requests, 211 to 281 s in, while 4/s ran 1,920 in 482 s (1,200 in every 300 s)",
+      "certainty": "four paces agree within 2%; the window is between 281 and 316 s"
+    }
+  ],
   "atFixedPace": [
     {
       "requestsPerSecond": 2.5,
@@ -31,6 +47,24 @@
       "refusedAfter": null
     },
     {
+      "requestsPerSecond": 4.5,
+      "seconds": 281,
+      "requests": 1267,
+      "refusedAfter": 1267
+    },
+    {
+      "requestsPerSecond": 5,
+      "seconds": 253,
+      "requests": 1267,
+      "refusedAfter": 1267
+    },
+    {
+      "requestsPerSecond": 5.5,
+      "seconds": 234,
+      "requests": 1286,
+      "refusedAfter": 1286
+    },
+    {
       "requestsPerSecond": 6,
       "seconds": 211,
       "requests": 1264,
@@ -48,10 +82,16 @@
       "requests": 227,
       "refusedAfter": 227,
       "note": "after 90 search requests in the same 21 s"
+    },
+    {
+      "requestsPerSecond": 20,
+      "seconds": 9,
+      "requests": 140,
+      "refusedAfter": 140
     }
   ],
   "defaultClient": {
-    "evidence": "10 of 10 runners, at a limit of 120 requests a minute: 1,090 requests each (search, 500 listings, 500 calendars), every one a 200"
+    "evidence": "5 of 5 runners at a bucket of 60 refilled at 4/s: 1,090 requests each in 259 s, every one a 200"
   },
   "refusal": {
     "status": 401,
