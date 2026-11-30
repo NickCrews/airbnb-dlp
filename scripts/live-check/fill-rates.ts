@@ -9,6 +9,12 @@ const share = (items: Listing[], has: (l: Listing) => boolean) =>
 
 export const OUTDOOR_TYPES = new Set(['CAMPSITE', 'TENT', 'RV']);
 
+/**
+ * A hotel room has no bathroom count on Airbnb (only "Dedicated bathroom" or the like) and no
+ * short-term-rental registration, so the per-area rates leave hotel rooms out.
+ */
+export const isHotelRoom = (l: Listing) => l.roomType === 'hotel_room' || l.propertyType === 'HOTEL';
+
 const FIELDS: Record<string, (l: Listing) => boolean> = {
   location: (l) => l.location !== null,
   roomType: (l) => l.roomType !== null,
@@ -31,7 +37,7 @@ export function fillRates(listings: Listing[], areas: Area[], sampled: Map<Area,
   rates['exactLocation'] = share(listings.filter((l) => l.location?.exact != null), (l) => l.location!.exact === true);
   for (const area of areas) {
     const ids = new Set(sampled.get(area));
-    const mine = listings.filter((l) => ids.has(l.id));
+    const mine = listings.filter((l) => ids.has(l.id) && !isHotelRoom(l));
     rates[`registration.${area.id}`] = share(mine, (l) => l.registration !== null);
     rates[`bathrooms.${area.id}`] = share(mine, FIELDS['bathrooms']!);
   }
