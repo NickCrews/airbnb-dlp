@@ -11,6 +11,10 @@ on:
           change did not cause (AGENTS.md)
         type: string
         default: ''
+      sustained:
+        description: Also run the sustained-load stage, about 1,100 more requests
+        type: boolean
+        default: false
   # Every pull request runs it, because `live-check (node)` is a required check on main.
   pull_request:
 permissions:
@@ -27,7 +31,7 @@ jobs:
     # just answered with a 429.
     if: inputs.file_from_run == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -59,9 +63,15 @@ jobs:
         id: run
         env:
           SIZE: ${{ (github.event_name == 'pull_request' || matrix.runtime != 'node') && '--small' || '' }}
+          EVENT: ${{ github.event_name }}
+          SUSTAINED_INPUT: ${{ inputs.sustained }}
         run: |
+          # The sustained-load stage runs on node once a day, on the 08:17 run, or when asked for.
+          SUSTAINED=''
+          if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then SUSTAINED=--sustained; fi
+          if [ "$SUSTAINED_INPUT" = true ]; then SUSTAINED=--sustained; fi
           case "${{ matrix.runtime }}" in
-            node) node scripts/live-check/run.ts $SIZE --history .live-check/history --out .live-check/out ;;
+            node) node scripts/live-check/run.ts $SIZE $SUSTAINED --history .live-check/history --out .live-check/out ;;
             bun)  bun scripts/live-check/run.ts $SIZE --out .live-check/out ;;
             deno) deno run -A scripts/live-check/run.ts $SIZE --out .live-check/out ;;
           esac

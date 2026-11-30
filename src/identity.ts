@@ -1,8 +1,8 @@
 /**
- * Request identity and pacing: what every request says about itself and how
- * fast requests go. The repair agent may change these to match a current
- * browser, and may set the pace anywhere up to what Airbnb allows (AGENTS.md).
- * The TLS fingerprint lives in the transport (src/transport/).
+ * Request identity: what every request says about itself. The repair agent
+ * may change these to match a current browser (AGENTS.md). The TLS
+ * fingerprint lives in the transport (src/transport/), and the pace in
+ * src/scheduler.ts.
  */
 
 export const ORIGIN = 'https://www.airbnb.com';
@@ -19,15 +19,3 @@ export const JSON_HEADERS: Readonly<Record<string, string>> = {
   'Content-Type': 'application/json',
   'Accept-Language': LOCALE,
 };
-
-/**
- * The pace. A client starts at INITIAL_REQUESTS_PER_SECOND and adapts from
- * Airbnb's responses (src/scheduler.ts): faster while requests are served
- * normally, half as fast on a rate limit. DEFAULT_REQUESTS_PER_SECOND and
- * DEFAULT_CONCURRENCY are ceilings on how hard one client pushes, not
- * estimates of Airbnb's limit; callers can only lower them. The live check and
- * the benchmark run at these defaults.
- */
-export const INITIAL_REQUESTS_PER_SECOND = 2;
-export const DEFAULT_REQUESTS_PER_SECOND = 20;
-export const DEFAULT_CONCURRENCY = 8;

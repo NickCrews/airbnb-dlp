@@ -1,8 +1,7 @@
 import type { ClientContext } from './call.ts';
 import { startBatch, startResultBatch } from './call.ts';
-import { Scheduler } from './scheduler.ts';
+import { DEFAULT_BUCKET_CAPACITY, DEFAULT_BUCKET_REFILL_PER_SECOND, DEFAULT_CONCURRENCY, Scheduler } from './scheduler.ts';
 import { systemClock, systemRandom } from './defaults.ts';
-import { DEFAULT_CONCURRENCY, DEFAULT_REQUESTS_PER_SECOND, INITIAL_REQUESTS_PER_SECOND } from './identity.ts';
 import { DEFAULT_MONTHS, fetchCalendar } from './products/calendar.ts';
 import { fetchListing } from './products/listing.ts';
 import { fetchPriceQuote } from './products/priceQuote.ts';
@@ -25,7 +24,7 @@ export function makeCreateClient(defaultTransport: (() => Transport) | null) {
       throw new TypeError('this runtime has no default transport: pass createClient({ transport })');
     }
     const clock = options.clock ?? systemClock();
-    const rps = lower(options.limits?.requestsPerSecond, DEFAULT_REQUESTS_PER_SECOND, 'requestsPerSecond');
+    const refillPerSecond = lower(options.limits?.requestsPerSecond, DEFAULT_BUCKET_REFILL_PER_SECOND, 'requestsPerSecond');
     const concurrency = Math.floor(lower(options.limits?.concurrency, DEFAULT_CONCURRENCY, 'concurrency')) || 1;
     let callIds = 0;
     let requestIds = 0;
@@ -39,9 +38,11 @@ export function makeCreateClient(defaultTransport: (() => Transport) | null) {
           }
         }
       : () => {};
-    const scheduler = new Scheduler(clock, rps, concurrency, {
-      initial: INITIAL_REQUESTS_PER_SECOND,
-      onPace: (requestsPerSecond, reason, pauseMs) => safeTrace({ type: 'pace', at: clock.now(), requestsPerSecond, reason, pauseMs }),
+    const scheduler = new Scheduler(clock, {
+      capacity: DEFAULT_BUCKET_CAPACITY,
+      refillPerSecond,
+      concurrency,
+      onPause: (requestsPerSecond, pauseMs) => safeTrace({ type: 'pace', at: clock.now(), requestsPerSecond, reason: 'rate-limited', pauseMs }),
     });
     const ctx: ClientContext = {
       transport,

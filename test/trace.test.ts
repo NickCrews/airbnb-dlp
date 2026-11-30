@@ -58,15 +58,14 @@ describe('trace', () => {
 describe('rate limits', () => {
   const limited = (headers: Record<string, string> = {}) => ({ status: 429, headers, body: '<html>Too many requests</html>' });
 
-  it('waits out a 429, slows the client, and retries', async () => {
+  it('waits out a 429, pausing the client, and retries', async () => {
     const events: TraceEvent[] = [];
     let n = 0;
     const t = fakeTransport(() => (n++ === 0 ? limited({ 'retry-after': '3' }) : ok(LISTING_JSON)));
     const { items, outcome } = await testClient(t, { trace: (e) => events.push(e) }).listings(['1']).all();
     expect(items[0]!.ok).toBe(true);
     expect(outcome.error).toBeNull();
-    // The homepage's healthy response sped the pace up 10% from 2 before the 429 halved it.
-    expect(events.find((e) => e.type === 'pace' && e.reason === 'rate-limited')).toMatchObject({ pauseMs: 3000, requestsPerSecond: 1.1 });
+    expect(events.find((e) => e.type === 'pace' && e.reason === 'rate-limited')).toMatchObject({ pauseMs: 3000, requestsPerSecond: 3.3 });
     expect(events.find((e) => e.type === 'retry')).toMatchObject({ delayMs: 3000, category: 'Blocked' });
   });
 

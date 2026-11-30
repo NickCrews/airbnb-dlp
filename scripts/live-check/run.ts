@@ -1,8 +1,11 @@
 /**
  * The live check: runs every product against airbnb.com and decides whether
- * the library still works. `pnpm live-check [--small] [--package <dir>] [--history <dir>] [--out <dir>]`.
+ * the library still works. `pnpm live-check [--small] [--sustained] [--package <dir>] [--history <dir>] [--out <dir>]`.
  *
- * --small    the pull-request set: one area, fewer samples.
+ * --small      the pull-request set: one area, fewer samples.
+ * --sustained  also run a default client's sustained batch at the end, past the
+ *              volume where Airbnb refuses an IP address that goes too fast:
+ *              about 1,100 more requests (thresholds.sustained).
  * --package  an installed airbnb-dlp package (its directory under node_modules)
  *            to check instead of this checkout's src/. The release workflow
  *            checks the packed tarball this way before publishing it.
@@ -43,6 +46,7 @@ const packageDir = flag('--package');
 const { report, recordings, log } = await liveCheck({
   lib: packageDir ? await loadPackage(packageDir) : { createClient, bookableStays, impitTransport },
   small: args.includes('--small'),
+  sustained: args.includes('--sustained'),
   history: loadHistory(flag('--history')),
 });
 mkdirSync(outDir, { recursive: true });

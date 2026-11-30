@@ -5,13 +5,14 @@
  * the Benchmark workflow.
  *
  *   pnpm benchmark [--candidate <dir|git ref>] [--base <dir|git ref>] [--label <name>]
- *                  [--order candidate-first|base-first] [--out <dir>]
+ *                  [--order candidate-first|base-first] [--sustained] [--out <dir>]
  *
  * --candidate  default: this working tree, uncommitted changes included.
  * --base       optional; a git ref is checked out into a temporary worktree.
  *              Without it the result has no speed ratio.
  * --order      which runs first; the workflow alternates it across runners so
  *              neither side always gets the fresher IP address.
+ * --sustained  run the live check's sustained-load stage on each side too.
  * --out        default .benchmark. Writes benchmark.json, summary.md, and per
  *              side <side>.trace.ndjson, <side>.log.txt and <side>.report.json.
  *
@@ -85,6 +86,7 @@ async function measure(side: 'candidate' | 'base', source: string): Promise<ArmR
   const { report, log } = await liveCheck({
     lib,
     small: contract.small,
+    sustained: args.includes('--sustained'),
     history: [],
     trace: (e) => events.push(e),
     print: (line) => console.log(`[${side}] ${line}`),

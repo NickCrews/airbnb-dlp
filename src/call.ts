@@ -33,7 +33,7 @@ export interface ClientContext {
 export const REQUEST_TIMEOUT_MS = 30_000;
 export const MAX_RETRIES = 3;
 export const RETRY_BASE_MS = 2_000;
-/** Rate limits (a plain 429) one request waits out, slowing the whole client each time, before the call ends as Blocked. */
+/** Rate limits (a plain 429) one request waits out, pausing the whole client each time, before the call ends as Blocked. */
 export const MAX_RATE_LIMIT_RETRIES = 3;
 /** The longest Retry-After the client waits out; a longer one ends the call as Blocked. */
 export const MAX_RATE_LIMIT_PAUSE_MS = 60_000;
@@ -214,7 +214,6 @@ export class Call {
       trace({ type: 'response', at, call: this.id, request: id, attempt, status: response.status, bytes: response.body.length, ms: at - sent, category });
       const exchange = captureExchange(request, response);
       if (category === null) {
-        this.ctx.scheduler.succeeded();
         return { response, exchange };
       }
       // A 401 is Airbnb's safety net (header x-airbnb-safety-net: True). It
@@ -225,13 +224,13 @@ export class Call {
         this.stop(error);
         throw error;
       }
-      // A plain 429 says "too fast": slow the whole client, wait, and try again.
+      // A plain 429 says "too fast": pause the whole client, wait, and try again.
       // A challenge page, a 403 or a 428 is a block, and ends the call at once.
       if (response.status === 429 && !isChallenge(response) && rateLimits < MAX_RATE_LIMIT_RETRIES) {
         const pauseMs = rateLimitPause(response, rateLimits, clock.now());
         if (pauseMs <= MAX_RATE_LIMIT_PAUSE_MS) {
           rateLimits++;
-          this.ctx.scheduler.rateLimited(pauseMs);
+          this.ctx.scheduler.pause(pauseMs);
           // The scheduler holds this request, and every other, until the pause is over.
           trace({ type: 'retry', at: clock.now(), call: this.id, request: id, attempt, delayMs: pauseMs, category });
           continue;

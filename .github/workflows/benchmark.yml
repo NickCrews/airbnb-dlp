@@ -13,7 +13,9 @@
 # On a pull request by the repair agent that changes src/, it benchmarks the
 # head against the pull request's base, and its last job, `benchmark`, is a
 # required check: a repair that works but runs much slower does not merge. On
-# any other pull request that job is skipped, which counts as passing.
+# any other pull request that job is skipped, which counts as passing. When the
+# pull request changes how requests are paced, sent or retried, each side also
+# runs the live check's sustained-load stage.
 name: Benchmark
 on:
   workflow_dispatch:
@@ -30,6 +32,10 @@ on:
         description: Runners, each with its own IP address (1 to 5)
         type: string
         default: '5'
+      sustained:
+        description: Also run the live check's sustained-load stage on each side
+        type: boolean
+        default: false
   schedule:
     - cron: '43 6 * * 1'
   pull_request:
@@ -54,6 +60,7 @@ jobs:
     outputs:
       active: ${{ steps.plan.outputs.active }}
       runners: ${{ steps.plan.outputs.runners }}
+      sustained: ${{ steps.plan.outputs.sustained }}
     steps:
       - id: plan
         env:
@@ -63,25 +70,30 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           AGENT: ${{ vars.AGENT_BOT_LOGIN }}
           PR: ${{ github.event.pull_request.number }}
+          SUSTAINED_INPUT: ${{ inputs.sustained }}
         run: |
           case "$RUNNERS" in [1-5]) ;; *) echo "::error::runners must be 1 to 5"; exit 1 ;; esac
           echo "runners=$(jq -cn --argjson n "$RUNNERS" '[range(1; $n + 1)]')" >> "$GITHUB_OUTPUT"
           active=true
+          sustained=${SUSTAINED_INPUT:-false}
           if [ "$EVENT" = pull_request ]; then
             if [ -z "$AGENT" ] || [ "$AUTHOR" != "$AGENT" ]; then
               active=false; echo "not a repair-agent pull request"
             elif ! gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -q '^src/'; then
               active=false; echo "the pull request changes nothing in src/"
+            elif gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -Eq '^src/(scheduler|call|client)\.ts$|^src/transport/'; then
+              sustained=true; echo "the pull request changes pacing: running the sustained-load stage"
             fi
           fi
           echo "active=$active" >> "$GITHUB_OUTPUT"
+          echo "sustained=$sustained" >> "$GITHUB_OUTPUT"
 
   run:
     name: runner ${{ matrix.runner }}
     needs: plan
     if: needs.plan.outputs.active == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     # No secrets and a read-only token: the candidate's code runs here.
     permissions:
       contents: read
@@ -113,11 +125,12 @@ jobs:
           CANDIDATE_SHA: ${{ steps.refs.outputs.candidate }}
           BASE_SHA: ${{ steps.refs.outputs.base }}
           RUNNER: ${{ matrix.runner }}
+          SUSTAINED: ${{ needs.plan.outputs.sustained == 'true' && '--sustained' || '' }}
         run: |
           # Odd runners measure the candidate first, even ones the base.
           ORDER=$([ $((RUNNER % 2)) -eq 1 ] && echo candidate-first || echo base-first)
           node scripts/benchmark/run.ts --candidate "$CANDIDATE_SHA" ${BASE_SHA:+--base "$BASE_SHA"} \
-            --label "runner-$RUNNER" --order "$ORDER" --out benchmark-out || true
+            --label "runner-$RUNNER" --order "$ORDER" $SUSTAINED --out benchmark-out || true
           cat benchmark-out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
         uses: actions/upload-artifact@v5

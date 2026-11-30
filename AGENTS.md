@@ -15,6 +15,7 @@ pnpm typecheck
 pnpm lint
 pnpm api-snapshot               # fails if the public API changed
 pnpm live-check --small         # live run against airbnb.com: about 55 requests
+pnpm live-check --sustained     # the full live run, then a default client's sustained batch: about 1,250 requests
 pnpm benchmark --base main      # the live check on this tree and on main, measured: about 110 requests
 pnpm record listings            # re-record one product's fixtures from live responses
 pnpm find-operation StaysPdpReviewsQuery   # a GraphQL operation's current hash in airbnb.com's JavaScript
@@ -27,6 +28,7 @@ The benchmark runs the live check, so "works" means the same thing in both: an i
 
 - Locally: `pnpm benchmark` measures this working tree, uncommitted changes included. `--base main` (or any git ref or directory) also measures the base on the same machine and reports a speed ratio: base time / candidate time, so above 1 is faster. Results go to `.benchmark/`: `benchmark.json`, `summary.md`, and each side's trace (`<side>.trace.ndjson`), log and report.
 - On several IP addresses: push a branch, then `gh workflow run benchmark.yml --ref main -f candidate=<branch, SHA or PR number>`. Five runners each run `pnpm benchmark --base main` and a last job merges them and applies `contract/benchmark.json`: the candidate's live check passes on every runner, it is refused no more often than the base, and it runs at least 0.9 times as fast. Read the result with `gh run download <run id> -n benchmark-merged`.
+- Pacing: `--sustained` (on the runners, `-f sustained=true`) adds the live check's sustained-load stage to each side: a default client's batch of 500 listings and 500 calendars, past the volume where Airbnb refuses an IP address that goes too fast. A pull request that changes `src/scheduler.ts`, `src/call.ts`, `src/client.ts` or `src/transport/` gets it on the runners without asking.
 
 Iterate locally; benchmark on the runners once a change looks right. One run on one machine shows whether something works, not whether it is stable.
 
@@ -37,8 +39,9 @@ Iterate locally; benchmark on the runners once a change looks right. One run on 
 - `src/products/` has one module per data product: search, listing, calendar, price quote, reviews. Each hides how it gets its data.
 - `src/airbnb.ts` builds requests: the API key, persisted-query hashes (`OPERATIONS`) and the GraphQL request shape.
 - `src/call.ts` runs a bulk call: budget, retries, buffering and the Batch object.
-- `src/classify.ts` sorts failures into categories. `src/identity.ts` holds headers and the default request rate. `src/transport/` holds the TLS fingerprint.
+- `src/classify.ts` sorts failures into categories. `src/identity.ts` holds headers, and `src/scheduler.ts` the default pace. `src/transport/` holds the TLS fingerprint.
 - `fixtures/<product>/<area>.json.gz` are complete recorded exchanges, written only by `pnpm record`.
+- `research/` holds what is known about how Airbnb behaves, and the tools to measure it again. Nothing in `src/` or `test/` depends on it.
 
 ## Notices
 
@@ -66,7 +69,8 @@ Reproduce before changing anything: run `pnpm live-check --small`, or replay the
 
 - **Requests are refused** (a 4xx other than 403, 428 or 429). Usually a rotated persisted-query hash: `pnpm find-operation <Operation>` finds the current one in airbnb.com's JavaScript, including chunks a page loads only on demand, such as the reviews modal's, which a listing page's own `<script>` tags do not include. Update `OPERATIONS` in `src/airbnb.ts`. The JavaScript can carry a newer hash than one that still works, since Airbnb accepts several for a while; when the old one is rejected, the JavaScript's is the one to use. Airbnb sometimes changes an operation's variables at the same time, and the chunk that holds the hash also holds the code that builds them.
 - **Responses changed**: a response parses wrongly, or a fill-rate or range check fails. Fix the parser in `src/products/`. Parsers find fields by key name and shape rather than fixed paths; keep them that way.
-- **Blocked** (403, 428, 429 or Akamai's challenge page). Assume it is fixable: most blocks come from how fast or how bursty the requests are. Read the request timing in the log: which request was refused, what kind (an API call or an HTML page such as `/rooms/<id>`), and how many came just before it. Find out whether the requests or the volume caused it. Compare what the library sends with what a current browser sends to airbnb.com: headers in `src/identity.ts`, the TLS fingerprint profile in `src/transport/`. If they differ, make them match. If the run went faster than Airbnb allows, lower `DEFAULT_REQUESTS_PER_SECOND` or `DEFAULT_CONCURRENCY`. If the requests already look like a current browser's and stay within Airbnb's limit, the block is Airbnb's decision about this client: hand the issue over (step 3).
+- **Refused by the rate limit** (a 401 with `x-airbnb-safety-net: True`, or a `sustained.*` failure). Airbnb refuses an IP address that sends too many requests in a window, for longer than 30 minutes. `runner.refused` means the IP address was refused at the run's first API request, before the library sent anything that could cause it: if your own run passes, close the issue as not reproduced. Otherwise `research/rate-limit/README.md` says what is known about the limit and how to measure it again; the pace is in `src/scheduler.ts`.
+- **Blocked** (403, 428, 429 or Akamai's challenge page). Assume it is fixable: most blocks come from how fast or how bursty the requests are. Read the request timing in the log: which request was refused, what kind (an API call or an HTML page such as `/rooms/<id>`), and how many came just before it. Find out whether the requests or the volume caused it. Compare what the library sends with what a current browser sends to airbnb.com: headers in `src/identity.ts`, the TLS fingerprint profile in `src/transport/`. If they differ, make them match. If the run went faster than Airbnb allows, lower the defaults in `src/scheduler.ts`. If the requests already look like a current browser's and stay within Airbnb's limit, the block is Airbnb's decision about this client: hand the issue over (step 3).
 - **Server or network errors** (5xx, timeouts). Check whether it persists. A 5xx on one operation while others succeed is often a malformed request, which is a repair. Failures across every operation that your own run does not reproduce are an outage: close the issue as not reproduced.
 
 If your run passes and the recordings show nothing the code could fix, comment on the issue with what you checked and close it. A failure that comes back opens a new issue.
@@ -94,7 +98,7 @@ When you cannot fix it, comment on the issue with what you found, what you tried
 
 These are enforced by repository settings and a required path-allowlist check, not only stated here.
 
-You may edit how requests are built, how responses are parsed, request headers and the TLS fingerprint profile, fixtures (by recording them), and tests other than the live check. You may raise or lower the default request rate and concurrency in `src/identity.ts`, and change how requests are spaced in `src/scheduler.ts` and retried in `src/call.ts`: callers' fetches should be as fast as Airbnb allows, and no faster.
+You may edit how requests are built, how responses are parsed, request headers and the TLS fingerprint profile, fixtures (by recording them), and tests other than the live check. You may raise or lower the default pace and concurrency and change how requests are spaced in `src/scheduler.ts`, and change how they are retried in `src/call.ts`: callers' fetches should be as fast as Airbnb allows, and no faster.
 
 You must not:
 

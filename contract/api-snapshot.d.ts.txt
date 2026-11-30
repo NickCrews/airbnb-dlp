@@ -64,9 +64,11 @@ export interface ClientOptions {
     /** ISO 4217 code for every price. Default: 'USD'. */
     currency?: string;
     /**
-     * Ceilings: each value can only lower the default. The pace adapts below
-     * the ceiling: it speeds up while Airbnb serves requests normally and halves
-     * on a rate limit.
+     * Ceilings: each value can only lower the default. A default client starts
+     * at most 40 requests at once, then 3.3 a second, with at most 8 in flight;
+     * requestsPerSecond lowers the 3.3, concurrency the 8. The defaults stay
+     * below the limits past which Airbnb refuses an IP address's API requests;
+     * the refusal then lasts at least 30 minutes.
      */
     limits?: {
         requestsPerSecond?: number;
@@ -141,15 +143,14 @@ export type TraceEvent = {
     category: ErrorCategory;
 }
 /**
- * The client's pace changed: `faster` after healthy responses (reported in
- * steps of 10% or more), `rate-limited` after a 429, which also holds every
- * request back for `pauseMs`.
+ * The client paused: after a 429, every request is held back for `pauseMs`.
+ * `requestsPerSecond` is the client's pace after its first requests.
  */
  | {
     type: 'pace';
     at: number;
     requestsPerSecond: number;
-    reason: 'faster' | 'rate-limited';
+    reason: 'rate-limited';
     pauseMs: number;
 };
 /** The client method a call came from. */

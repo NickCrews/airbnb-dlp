@@ -28,6 +28,8 @@ export interface Thresholds {
   coverage: { auditBoxes: number; maxMissShare: number };
   /** Sampled listings allowed per field whose Airbnb value the library maps to null. */
   maxUnrecognisedValues: number;
+  /** The sustained-load stage (`--sustained`): its area, listings, minimum pace and own request budget. */
+  sustained: { area: string; ids: number; minRequestsPerSecond: number; requestBudget: number };
 }
 
 export interface Failure {
