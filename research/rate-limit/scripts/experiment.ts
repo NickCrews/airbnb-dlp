@@ -81,11 +81,18 @@ function loadPlan(args: string[]): Plan {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2);
-  const plan = loadPlan(args);
-  const i = args.indexOf('--out');
-  const outDir = resolve(i >= 0 ? args[i + 1]! : join('.rate-limit', plan.name));
+export interface Unusable {
+  homepage: number;
+  apiKey: boolean;
+  listing: number | null;
+  body: string;
+}
+
+/** What an experiment found, or why its IP address could not be used. */
+export type ExperimentResult = { findings: Findings; sends: Send[]; unusable: null } | { findings: null; sends: []; unusable: Unusable };
+
+/** Runs one plan from this machine's IP address and writes its outputs to `outDir`. */
+export async function runExperiment(plan: Plan, outDir: string): Promise<ExperimentResult> {
   mkdirSync(outDir, { recursive: true });
   const maxMs = (plan.maxSeconds ?? 300) * 1000;
   const probesMs = (plan.probes ?? [15]).map((s) => s * 1000);
@@ -117,13 +124,12 @@ async function main(): Promise<void> {
   }
   const preflight = key ? await send(transport, listing(ids[0]!, key), 'before the plan: StaysPdpSections') : null;
   if (!key || preflight?.status !== 200) {
-    const unusable = { homepage: home.status, apiKey: key !== null, listing: preflight?.status ?? null, body: (preflight ?? home).body.replace(/\s+/g, ' ').slice(0, 300) };
+    const unusable: Unusable = { homepage: home.status, apiKey: key !== null, listing: preflight?.status ?? null, body: (preflight ?? home).body.replace(/\s+/g, ' ').slice(0, 300) };
     writeFileSync(join(outDir, 'unusable.json'), `${JSON.stringify({ name: plan.name, plan, unusable }, null, 2)}\n`);
     writeFileSync(join(outDir, 'exchanges.json.gz'), gzipSync(JSON.stringify(exchanges)));
     writeFileSync(join(outDir, 'summary.md'), `### ${plan.name}: the IP address was refused before the plan started\n\n\`${JSON.stringify(unusable)}\`\n`);
     console.log(`${plan.name}: the IP address was refused before the plan started: ${JSON.stringify(unusable)}`);
-    process.exitCode = 1;
-    return;
+    return { findings: null, sends: [], unusable };
   }
 
   // ---------------------------------------------------------------- the plan
@@ -237,6 +243,15 @@ async function main(): Promise<void> {
   ];
   writeFileSync(join(outDir, 'summary.md'), summary.join('\n'));
   console.log(summary.join('\n'));
+  return { findings, sends, unusable: null };
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const plan = loadPlan(args);
+  const i = args.indexOf('--out');
+  const result = await runExperiment(plan, resolve(i >= 0 ? args[i + 1]! : join('.rate-limit', plan.name)));
+  if (result.unusable) process.exitCode = 1;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main();

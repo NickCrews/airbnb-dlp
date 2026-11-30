@@ -217,7 +217,7 @@ export class Call {
         return { response, exchange };
       }
       // A 401 is Airbnb's safety net, which refuses the IP address's API requests
-      // for longer than a call could wait (test/airbnb-safety-net.characterization.test.ts).
+      // for longer than a call could wait (test/characterization/airbnb-safety-net.characterization.test.ts).
       if (response.status === 401) {
         const error = new BlockedError(`refused: ${describeResponse(response.status, request.url, response.body)}`, { exchange });
         this.stop(error);

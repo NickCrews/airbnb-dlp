@@ -15,22 +15,28 @@ Airbnb's "safety net" answers every GraphQL operation with HTTP 401, the header 
 - Bursts with pauses between them do not follow any simple window: the same plan gives different results on different IP addresses.
 - Some runner IP addresses arrive already refused, before an experiment sends anything.
 
-`observations.json` holds every measurement the model rests on, one IP address each, with what each probe after a refusal got. Only `scripts/record.ts` writes it. Two characterization tests check the claims against it:
-
-- `test/airbnb-safety-net.characterization.test.ts`: the refusal's signal, what it covers (other operations, a key fetched again, a new connection) and what it does not (HTML pages, the homepage), and that none has cleared within 30 minutes.
-- `test/airbnb-rate-limit.characterization.test.ts`: that the model agrees with every observation it does not list as unexplained, and that requests are counted per operation.
-
-`test/refusal.test.ts` checks that a default client's starts stay below 85% of each window's lowest measured limit.
+`observations.json` holds every measurement the model rests on, one IP address each, with what each probe after a refusal got. Only `scripts/record.ts` writes it. `test/rate-limit-model.test.ts` checks that the model agrees with every observation it does not list as unexplained, and `test/refusal.test.ts` that a default client's starts stay below 85% of each window's lowest measured limit.
 
 The client's pace is set by `DEFAULT_BUCKET_CAPACITY`, `DEFAULT_BUCKET_REFILL_PER_SECOND` and `DEFAULT_CONCURRENCY` in `src/scheduler.ts`. What callers are promised is `contract/sustained-load.json`, which only the maintainer changes: a default client's sustained batch (`scripts/sustained-load.ts`) passes on every runner at the minimum pace.
 
-## How the live check watches it
+## Characterization tests
 
-Every live check runs the sustained batch. Scheduled runs also send listing requests at 7 and 20 a second until Airbnb refuses one, then probe the refusal, and `scripts/compare.ts` checks both against `model.json` and the characterization tests' claims: a failed batch is a live-check failure, and a refusal that moved, changed its signal, covered something else or cleared early is filed as a notice. Recording that run then shows which test no longer holds.
+`test/characterization/` checks the claims the code rests on against airbnb.com itself, each case on an IP address of its own:
+
+| Case | What it checks |
+| --- | --- |
+| `safety-net` | 20 listing requests a second are refused with the 401, header and body above; 15 s later the same key, a calendar request, a key fetched again and a new connection are refused while `/rooms` pages and the homepage load; it still refuses at the last probe |
+| `short-window` | one operation at 20 a second is refused at about the model's short-window limit |
+| `long-window` | one operation at 7 a second is refused at about the model's 5-minute limit |
+| `per-operation` | listings and calendars, 8 a second each, go well past the short-window limit together |
+
+Each case leaves its IP address refused for longer than 30 minutes, so `pnpm test` skips them. Run one with `CHARACTERIZE=<case> pnpm exec vitest run test/characterization/`; `CHARACTERIZE_OUT` receives its experiment outputs, which `scripts/record.ts` can record.
+
+The live check runs a default client's sustained batch every time. Scheduled runs, and pull requests that change the characterization, also run every case; the 08:17 run probes the safety net for 10 minutes. `scripts/characterization-report.ts` files a failed sustained batch as a live-check failure and a failed characterization test as a notice.
 
 ## Measuring it again
 
-When the live check fails on the rate limit or files a `rateLimit.*` notice, find out what changed by experiment:
+When the live check fails on the rate limit or files a `characterization.*` notice, find out what changed by experiment:
 
 1. Write plans in `experiments.json` (the format is in `scripts/experiment.ts`): fixed paces to find where refusals start, bursts with pauses between them to find a window's length, mixed operations to find what shares a count.
 2. Run them, each on a runner of its own: `gh workflow run rate-limit.yml --ref main` (optionally `-f names=...` or `-f plans='<json>'`), or push the plans in a pull request, which runs them. Every refused experiment leaves its runner's IP address refused for over 30 minutes, and runner IP addresses are shared, so run what answers the question and no more. Where IP addresses disagree, repeat a plan on several before drawing a conclusion.
@@ -43,7 +49,7 @@ When the live check fails on the rate limit or files a `rateLimit.*` notice, fin
    ```
 
    `analyze.ts` shows, for each window length, the most requests of one operation any IP address sent without a refusal beside the counts at each refusal.
-4. Update `model.json` to agree with the observations, then the pace in `src/scheduler.ts`. Pushing a pace change runs the sustained-load test on five runners (`sustained-load.yml`).
+4. Update `model.json` to agree with the observations, the characterization tests to check what is now true, then the pace in `src/scheduler.ts`. Pushing a pace change runs the sustained-load test on five runners (`sustained-load.yml`).
 
 ## Files
 
@@ -55,5 +61,4 @@ When the live check fails on the rate limit or files a `rateLimit.*` notice, fin
 | `scripts/experiment.ts` | Runs one plan and logs every request |
 | `scripts/record.ts` | Adds a run's measurements to `observations.json` |
 | `scripts/analyze.ts` | What the observations say about each window length |
-| `scripts/compare.ts` | The live check's comparison of its measurements with the model |
 | `scripts/lib.ts` | Listing ids from the fixtures, and window counts |

@@ -85,27 +85,38 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # Measures Airbnb's refusal of one IP address, each measurement on a runner
-  # of its own. Every run: a default client's sustained batch
-  # (scripts/sustained-load.ts). Scheduled runs also: listing requests at
-  # 7 and 20 a second until Airbnb refuses one (research/rate-limit/scripts/experiment.ts),
-  # which leaves that runner's IP refused for longer than 30 minutes; the 08:17
-  # run probes the refusal for 10 minutes to see how long it lasts.
+  # Airbnb's rate limit, each job on a runner of its own. Every run: a default
+  # client's sustained batch (scripts/sustained-load.ts). Scheduled runs, and
+  # pull requests that change the characterization, also: the live
+  # characterization cases (test/characterization/), each of which leaves its
+  # runner's IP address refused for longer than 30 minutes. The 08:17 run
+  # probes the safety net for 10 minutes to check how long it lasts.
   rate-limit-plan:
     if: inputs.file_from_run == ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       measures: ${{ steps.plan.outputs.measures }}
-      probes: ${{ steps.plan.outputs.probes }}
+      lasts: ${{ steps.plan.outputs.lasts }}
     steps:
       - id: plan
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          if [ "$EVENT" = schedule ]; then measures='["client","pace-7","pace-20"]'; else measures='["client"]'; fi
-          if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then probes='[15,600]'; else probes='[15]'; fi
+          cases='"safety-net","short-window","long-window","per-operation"'
+          measures='["client"]'
+          if [ "$EVENT" = schedule ]; then
+            measures="[\"client\",$cases]"
+          elif [ "$EVENT" = pull_request ] && gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -Eq '^(test/characterization/|research/rate-limit/scripts/(experiment|lib)\.ts$)'; then
+            measures="[\"client\",$cases]"
+          fi
+          if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then lasts=600; else lasts=60; fi
           echo "measures=$measures" >> "$GITHUB_OUTPUT"
-          echo "probes=$probes" >> "$GITHUB_OUTPUT"
+          echo "lasts=$lasts" >> "$GITHUB_OUTPUT"
 
   rate-limit-measure:
     name: rate limit (${{ matrix.measure }})
@@ -125,13 +136,14 @@ jobs:
       - name: Measure
         env:
           MEASURE: ${{ matrix.measure }}
-          PROBES: ${{ needs.rate-limit-plan.outputs.probes }}
+          CHARACTERIZE_LASTS: ${{ needs.rate-limit-plan.outputs.lasts }}
         run: |
+          mkdir -p "rate-limit-out/$MEASURE"
           if [ "$MEASURE" = client ]; then
             node scripts/sustained-load.ts --out "rate-limit-out/$MEASURE" || true
           else
-            plan=$(jq -cn --arg name "$MEASURE" --argjson probes "$PROBES" '{name: $name, phases: [{rps: ($name | ltrimstr("pace-") | tonumber)}], maxSeconds: 300, probes: $probes}')
-            node research/rate-limit/scripts/experiment.ts --plan "$plan" --out "rate-limit-out/$MEASURE"
+            CHARACTERIZE="$MEASURE" CHARACTERIZE_OUT=rate-limit-out pnpm exec vitest run test/characterization/ \
+              --reporter=default --reporter=json --outputFile.json="rate-limit-out/$MEASURE/vitest.json" || true
           fi
       - if: always()
         uses: actions/upload-artifact@v5
@@ -141,10 +153,9 @@ jobs:
           retention-days: 90
           if-no-files-found: ignore
 
-  # Compares the measurements with research/rate-limit/model.json and writes
-  # them as a live-check report, which file-issues files on scheduled runs: a
-  # failed sustained batch as a failure, a refusal that moved as a notice. On a
-  # pull request, a failed sustained batch fails this job.
+  # Writes the jobs as a live-check report, which file-issues files on
+  # scheduled runs: a failed sustained batch as a failure, a failed
+  # characterization test as a notice. On a pull request, either fails this job.
   rate-limit:
     name: rate limit
     needs: rate-limit-measure
@@ -159,11 +170,7 @@ jobs:
       - env:
           EVENT: ${{ github.event_name }}
         run: |
-          if [ "$EVENT" = schedule ]; then
-            node research/rate-limit/scripts/compare.ts rate-limit-in --expect-paces --out .live-check/out
-          else
-            node research/rate-limit/scripts/compare.ts rate-limit-in --strict --out .live-check/out
-          fi
+          node scripts/characterization-report.ts rate-limit-in --out .live-check/out $([ "$EVENT" = schedule ] || echo --strict)
       - if: always()
         run: cat .live-check/out/log.txt >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()

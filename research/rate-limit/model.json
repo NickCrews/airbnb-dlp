@@ -43,22 +43,6 @@
     "covers": "the listing and calendar operations, with the same key, with a key fetched again from the homepage, and on a new transport; /rooms pages and the homepage still return 200",
     "lastsAtLeastSeconds": 1800
   },
-  "characterization": {
-    "comment": "What the live check's rate-limit jobs expect (research/rate-limit/scripts/compare.ts). A measurement outside its tolerance is filed as a notice.",
-    "paces": [
-      {
-        "requestsPerSecond": 7,
-        "refusedAfter": 1270,
-        "tolerance": 0.1
-      },
-      {
-        "requestsPerSecond": 20,
-        "refusedAfter": 130,
-        "tolerance": 0.25
-      }
-    ],
-    "lastsAtLeastSeconds": 600
-  },
   "open": [
     "the short limit for bursts, which is not a function of the requests' timing: after a 100-request burst and a pause, the next burst got 16, 30, 29, 170, 6, 35, 122, 136, 137 and 125 requests for pauses of 3.5, 6.5, 6.5, 7.5, 7.4, 8.8, 9.2, 9.5, 12.7 and 15.8 s, and repeats of the same plan disagree. The IP address's history, or a limit counted separately at several edge servers, could explain it; telling them apart needs several IPs per plan. Steady paces fit the 12 s window on every IP",
     "whether search and HTML pages count, and toward which operation",
