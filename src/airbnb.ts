@@ -89,7 +89,7 @@ function extensions(operation: Operation): { persistedQuery: { version: 1; sha25
   return { persistedQuery: { version: 1, sha256Hash: OPERATIONS[operation] } };
 }
 
-/** The request for one persisted GraphQL query. */
+/** The request for one persisted GraphQL query, without sending it. */
 export function graphqlRequest(
   operation: Operation,
   variables: Record<string, unknown>,
