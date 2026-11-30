@@ -1,5 +1,5 @@
 {
-  "comment": "The current model of how Airbnb refuses one IP address, from research/rate-limit/observations.json. Edited by hand as the observations change; test/rate-limit.test.ts checks that it agrees with every observation except those listed in `unexplained`, and that a default client stays below contract/sustained-load.json's paceMargin of every window. Counts are per GraphQL operation. scripts/rate-limit/analyze.ts shows what the observations say about each window length.",
+  "comment": "The current model of how Airbnb refuses one IP address, from research/rate-limit/observations.json. Edited by hand as the observations change; test/rate-limit.test.ts checks that it agrees with every observation except those listed in `unexplained`, and test/refusal.test.ts checks that a default client stays well below every window. Counts are per GraphQL operation. scripts/rate-limit/analyze.ts shows what the observations say about each window length.",
   "windows": [
     {
       "seconds": 12,

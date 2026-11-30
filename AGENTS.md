@@ -97,10 +97,10 @@ When you cannot fix it, comment on the issue with what you found, what you tried
 
 Airbnb refuses an IP address that sends too many API requests in a rolling window: every GraphQL operation then answers 401 with `x-airbnb-safety-net: True` for longer than 30 minutes, while HTML pages still load. Nothing within a call clears it, so the client ends the call as `Blocked`, and the pace has to stay below the limit.
 
-- `contract/sustained-load.json` is the bar, which only the maintainer changes: a default client's sustained batch passes on every runner at its minimum pace, and the client's starts stay below `paceMargin` of every window in the model.
+- `contract/sustained-load.json` is the bar, which only the maintainer changes: a default client's sustained batch passes on every runner at its minimum pace.
 - `research/rate-limit/model.json` is the current model: each window's length, limit and tolerance, the refusal's signal, and what the live check expects of its measurements. Edit it when the observations change; `test/rate-limit.test.ts` checks that it agrees with every observation.
 - `research/rate-limit/observations.json` holds every measurement. Only `scripts/rate-limit/record.ts` writes it, from a run's artifacts.
-- `DEFAULT_BUCKET_CAPACITY` and `DEFAULT_BUCKET_REFILL_PER_SECOND` in `src/identity.ts` set the pace; `test/refusal.test.ts` checks them against the model and the margin.
+- `DEFAULT_BUCKET_CAPACITY` and `DEFAULT_BUCKET_REFILL_PER_SECOND` in `src/identity.ts` set the pace; `test/refusal.test.ts` checks that a default client's starts stay below 85% of each window's lowest measured limit.
 
 Every live check runs the sustained batch, and scheduled runs also measure the refusal at 7 and 20 requests a second (`scripts/rate-limit/compare.ts`). When they fail or file a notice, find out what changed by experiment:
 

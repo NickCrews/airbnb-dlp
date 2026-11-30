@@ -67,8 +67,9 @@ describe('the token bucket', () => {
     for (let i = 3; i < 6; i++) expect(starts[i]!).toBeGreaterThanOrEqual((i - 2) * 1000);
   });
 
-  it("keeps a default client's starts below each window of the rate-limit model, by the contract's margin", async () => {
-    const { paceMargin } = JSON.parse(readFileSync(new URL('../contract/sustained-load.json', import.meta.url), 'utf8')) as { paceMargin: number };
+  it("keeps a default client's starts well below each window of the rate-limit model", async () => {
+    // The share of a window's lowest measured limit a default client may use: limits vary between IP addresses.
+    const MARGIN = 0.85;
     const { windows } = JSON.parse(readFileSync(new URL('../research/rate-limit/model.json', import.meta.url), 'utf8')) as {
       windows: { seconds: number; limit: number; tolerance: number }[];
     };
@@ -83,8 +84,7 @@ describe('the token bucket', () => {
         while (starts[i]! - starts[j]! >= seconds * 1000) j++;
         most = Math.max(most, i - j + 1);
       }
-      // The lowest the limit has been seen to be, less the margin.
-      expect(most, `starts in ${seconds} s`).toBeLessThanOrEqual(limit * (1 - tolerance) * paceMargin);
+      expect(most, `starts in ${seconds} s`).toBeLessThanOrEqual(limit * (1 - tolerance) * MARGIN);
     }
   });
 });
