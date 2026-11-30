@@ -28,15 +28,16 @@ export const JSON_HEADERS: Readonly<Record<string, string>> = {
  * estimates of Airbnb's limit; callers can only lower them. The live check and
  * the benchmark run at these defaults.
  *
- * DEFAULT_BURST and DEFAULT_SUSTAINED_REQUESTS_PER_SECOND come from
+ * DEFAULT_BUCKET_CAPACITY and DEFAULT_BUCKET_REFILL_PER_SECOND come from
  * measurements (research/rate-limit/model.json). From GitHub's runners, Airbnb
- * refuses an IP address once it sends about 1,265 requests in 5 minutes, or
- * fewer in a fast burst: its safety net, a 401 on every API operation for
- * longer than 30 minutes. A client's starts draw on a token bucket that stays
- * below 85% of each measured window.
+ * refuses an IP address once it sends about 1,265 requests of one operation in
+ * 5 minutes, or about 125 in 12 seconds: its safety net, a 401 on every API
+ * operation for longer than 30 minutes. A client's starts draw on a token
+ * bucket of this capacity and refill rate, which stays below 85% of each
+ * measured window.
  */
 export const INITIAL_REQUESTS_PER_SECOND = 2;
 export const DEFAULT_REQUESTS_PER_SECOND = 20;
 export const DEFAULT_CONCURRENCY = 8;
-export const DEFAULT_BURST = 40;
-export const DEFAULT_SUSTAINED_REQUESTS_PER_SECOND = 3.3;
+export const DEFAULT_BUCKET_CAPACITY = 40;
+export const DEFAULT_BUCKET_REFILL_PER_SECOND = 3.3;

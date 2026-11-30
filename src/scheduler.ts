@@ -14,10 +14,11 @@ export interface PaceOptions {
   /** Receives each change of rate that matters: every slowdown, and speedups of 10% or more. */
   onPace?: (rate: number, reason: PaceReason, pauseMs: number) => void;
   /**
-   * A token bucket on request starts: at most `burst` at once, refilled at
-   * `sustained` a second. Default: no limit.
+   * A token bucket on request starts: it holds at most `capacity` tokens,
+   * gains `refillPerSecond` tokens a second, and each start takes one.
+   * Default: no limit.
    */
-  bucket?: { burst: number; sustained: number };
+  bucket?: { capacity: number; refillPerSecond: number };
 }
 
 /** The slowest the pace goes after rate limits, in requests a second. */
@@ -40,8 +41,8 @@ const ADDITIVE_INCREASE = 0.5;
  * the ceiling, which callers can only lower.
  *
  * Airbnb also limits an IP address's requests like a token bucket, so starts
- * draw on one as well: a short burst goes at the pace, sustained load at the
- * bucket's refill rate.
+ * draw on one as well: up to the bucket's capacity go at the pace, and after
+ * that starts go at its refill rate.
  */
 export class Scheduler {
   private rate: number;
@@ -57,7 +58,7 @@ export class Scheduler {
   private nextAt = -Infinity;
   private pumping = false;
   private readonly clock: Clock;
-  private readonly bucket: { burst: number; sustained: number } | null;
+  private readonly bucket: { capacity: number; refillPerSecond: number } | null;
   private tokens: number;
   private filledAt: number;
 
@@ -70,7 +71,7 @@ export class Scheduler {
     this.onPace = options.onPace;
     this.concurrency = concurrency;
     this.bucket = options.bucket ?? null;
-    this.tokens = this.bucket?.burst ?? 0;
+    this.tokens = this.bucket?.capacity ?? 0;
     this.filledAt = clock.now();
   }
 
@@ -102,7 +103,7 @@ export class Scheduler {
   private refill(): number {
     if (!this.bucket) return Infinity;
     const now = this.clock.now();
-    this.tokens = Math.min(this.bucket.burst, this.tokens + ((now - this.filledAt) / 1000) * this.bucket.sustained);
+    this.tokens = Math.min(this.bucket.capacity, this.tokens + ((now - this.filledAt) / 1000) * this.bucket.refillPerSecond);
     this.filledAt = now;
     return this.tokens;
   }
@@ -112,7 +113,7 @@ export class Scheduler {
     const tokens = this.refill();
     if (tokens >= 1) return 0;
     // Whole milliseconds: a fraction can be lost against the clock's value and never pass.
-    return Math.ceil(((1 - tokens) / this.bucket!.sustained) * 1000);
+    return Math.ceil(((1 - tokens) / this.bucket!.refillPerSecond) * 1000);
   }
 
   /** Resolves with a release function once a request may start. */

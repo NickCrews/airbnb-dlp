@@ -100,7 +100,7 @@ Airbnb refuses an IP address that sends too many API requests in a rolling windo
 - `contract/sustained-load.json` is the bar, which only the maintainer changes: a default client's sustained batch passes on every runner at its minimum pace, and the client's starts stay below `paceMargin` of every window in the model.
 - `research/rate-limit/model.json` is the current model: each window's length, limit and tolerance, the refusal's signal, and what the live check expects of its measurements. Edit it when the observations change; `test/rate-limit.test.ts` checks that it agrees with every observation.
 - `research/rate-limit/observations.json` holds every measurement. Only `scripts/rate-limit/record.ts` writes it, from a run's artifacts.
-- `DEFAULT_BURST` and `DEFAULT_SUSTAINED_REQUESTS_PER_SECOND` in `src/identity.ts` set the pace; `test/refusal.test.ts` checks them against the model and the margin.
+- `DEFAULT_BUCKET_CAPACITY` and `DEFAULT_BUCKET_REFILL_PER_SECOND` in `src/identity.ts` set the pace; `test/refusal.test.ts` checks them against the model and the margin.
 
 Every live check runs the sustained batch, and scheduled runs also measure the refusal at 7 and 20 requests a second (`scripts/rate-limit/compare.ts`). When they fail or file a notice, find out what changed by experiment:
 
