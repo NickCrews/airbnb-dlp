@@ -55,6 +55,13 @@ export function rateLimitPause(response: TransportResponse, limitsSoFar: number,
 /** Items a batch holds unread before it pauses new requests. */
 export const BUFFER_SIZE = 16;
 
+/** `HTTP <status> from <url>`, then the first 200 characters of the body on one line. */
+function describeResponse(status: number, url: string, body: string): string {
+  const flat = body.replace(/\s+/g, ' ').trim();
+  const quoted = flat.length > 200 ? `${flat.slice(0, 200)}…` : flat;
+  return `HTTP ${status} from ${url}${quoted ? `: ${quoted}` : ''}`;
+}
+
 export interface FetchResult {
   response: TransportResponse;
   exchange: Exchange;
@@ -210,6 +217,14 @@ export class Call {
         this.ctx.scheduler.succeeded();
         return { response, exchange };
       }
+      // A 401 is Airbnb's safety net (header x-airbnb-safety-net: True). It
+      // refuses every API request from the IP address, with any key and on any
+      // connection, for longer than a call could wait.
+      if (response.status === 401) {
+        const error = new BlockedError(`refused: ${describeResponse(response.status, request.url, response.body)}`, { exchange });
+        this.stop(error);
+        throw error;
+      }
       // A plain 429 says "too fast": slow the whole client, wait, and try again.
       // A challenge page, a 403 or a 428 is a block, and ends the call at once.
       if (response.status === 429 && !isChallenge(response) && rateLimits < MAX_RATE_LIMIT_RETRIES) {
@@ -223,7 +238,7 @@ export class Call {
         }
       }
       if (category === 'Blocked') {
-        const error = new BlockedError(`blocked: HTTP ${response.status} from ${request.url}`, { exchange });
+        const error = new BlockedError(`blocked: ${describeResponse(response.status, request.url, response.body)}`, { exchange });
         this.stop(error);
         throw error;
       }
@@ -231,7 +246,7 @@ export class Call {
         await this.backoff(id, attempt, category);
         continue;
       }
-      throw makeError(category, `HTTP ${response.status} from ${request.url}`, { exchange });
+      throw makeError(category, describeResponse(response.status, request.url, response.body), { exchange });
     }
   }
 
