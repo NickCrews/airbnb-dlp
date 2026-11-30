@@ -69,7 +69,7 @@ Reproduce before changing anything: run `pnpm live-check --small`, or replay the
 
 - **Requests are refused** (a 4xx other than 403, 428 or 429). Usually a rotated persisted-query hash: `pnpm find-operation <Operation>` finds the current one in airbnb.com's JavaScript, including chunks a page loads only on demand, such as the reviews modal's, which a listing page's own `<script>` tags do not include. Update `OPERATIONS` in `src/airbnb.ts`. The JavaScript can carry a newer hash than one that still works, since Airbnb accepts several for a while; when the old one is rejected, the JavaScript's is the one to use. Airbnb sometimes changes an operation's variables at the same time, and the chunk that holds the hash also holds the code that builds them.
 - **Responses changed**: a response parses wrongly, or a fill-rate or range check fails. Fix the parser in `src/products/`. Parsers find fields by key name and shape rather than fixed paths; keep them that way.
-- **Refused by the rate limit** (a 401 with `x-airbnb-safety-net: True`, or the live check's `rateLimit.*` failures and notices). Airbnb refuses an IP address that sends too many requests in a window; see "Rate limits".
+- **Refused by the rate limit** (a 401 with `x-airbnb-safety-net: True`, or the live check's `rateLimit.*` failures and notices). Airbnb refuses an IP address that sends too many requests in a window. `research/rate-limit/README.md` says what is known about the limit and how to measure it again.
 - **Blocked** (403, 428, 429 or Akamai's challenge page). Assume it is fixable: most blocks come from how fast or how bursty the requests are. Read the request timing in the log: which request was refused, what kind (an API call or an HTML page such as `/rooms/<id>`), and how many came just before it. Find out whether the requests or the volume caused it. Compare what the library sends with what a current browser sends to airbnb.com: headers in `src/identity.ts`, the TLS fingerprint profile in `src/transport/`. If they differ, make them match. If the run went faster than Airbnb allows, lower `DEFAULT_REQUESTS_PER_SECOND` or `DEFAULT_CONCURRENCY`. If the requests already look like a current browser's and stay within Airbnb's limit, the block is Airbnb's decision about this client: hand the issue over (step 3).
 - **Server or network errors** (5xx, timeouts). Check whether it persists. A 5xx on one operation while others succeed is often a malformed request, which is a repair. Failures across every operation that your own run does not reproduce are an outage: close the issue as not reproduced.
 
@@ -93,22 +93,6 @@ When you cannot fix it, comment on the issue with what you found, what you tried
 - the fix needs a new or upgraded dependency, such as a newer impit for a newer browser fingerprint;
 - the block persists with a current browser's requests within Airbnb's limit;
 - you tried and the live check still fails.
-
-## Rate limits
-
-Airbnb refuses an IP address that sends too many API requests in a rolling window: every GraphQL operation then answers 401 with `x-airbnb-safety-net: True` for longer than 30 minutes, while HTML pages still load. Nothing within a call clears it, so the client ends the call as `Blocked`, and the pace has to stay below the limit.
-
-- `contract/sustained-load.json` is the bar, which only the maintainer changes: a default client's sustained batch passes on every runner at its minimum pace.
-- `research/rate-limit/model.json` is the current model: each window's length, limit and tolerance, the refusal's signal, and what the live check expects of its measurements. Edit it when the observations change; `test/rate-limit.test.ts` checks that it agrees with every observation.
-- `research/rate-limit/observations.json` holds every measurement. Only `research/rate-limit/scripts/record.ts` writes it, from a run's artifacts.
-- `DEFAULT_BUCKET_CAPACITY` and `DEFAULT_BUCKET_REFILL_PER_SECOND` in `src/identity.ts` set the pace; `test/refusal.test.ts` checks that a default client's starts stay below 85% of each window's lowest measured limit.
-
-Every live check runs the sustained batch, and scheduled runs also measure the refusal at 7 and 20 requests a second (`research/rate-limit/scripts/compare.ts`). When they fail or file a notice, find out what changed by experiment:
-
-1. Write plans in `research/rate-limit/experiments.json` (the format is in `research/rate-limit/scripts/experiment.ts`): fixed paces to find where refusals start, bursts with waits between them to find a window's length, mixed operations to find what shares a count.
-2. Run them, each on a runner of its own: `gh workflow run rate-limit.yml --ref main` (optionally `-f names=...` or `-f plans='<json>'`), or push the plans in your pull request, which runs them. Every refused experiment leaves its runner's IP refused for over 30 minutes, so run what answers the question and no more.
-3. Record and analyze: `gh run download <run id> -D .rate-limit/<run id>`, `node research/rate-limit/scripts/record.ts --run <run id> .rate-limit/<run id>`, `node research/rate-limit/scripts/analyze.ts`.
-4. Update the model, then the pace. Pushing a pace change runs the sustained-load test on five runners (`sustained-load.yml`).
 
 ## Limits
 
