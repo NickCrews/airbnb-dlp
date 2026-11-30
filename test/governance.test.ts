@@ -4,7 +4,7 @@ import { AGENT_LABEL, LABEL, NOTICE_LABELS, checksMarker, describe as describeFa
 import { checkFillRates, fillRates } from '../scripts/live-check/fill-rates.ts';
 import { checkClosedSets } from '../scripts/live-check/closed-sets.ts';
 import type { Listing } from '../src/types.ts';
-import { loadContract, type Report } from '../scripts/live-check/contract.ts';
+import { loadContract, type Area, type Report } from '../scripts/live-check/contract.ts';
 
 describe('path allowlist', () => {
   const patterns = protectedPatterns();
@@ -110,6 +110,18 @@ describe('fill rates', () => {
     const rates = fillRates(listings, [], new Map());
     expect(rates['locationSubtitle']).toBe(0.8);
     expect(rates['locationVerified']).toBe(0.8);
+  });
+  it('leaves hotel rooms out of the per-area registration and bathroom rates', () => {
+    const home = (id: string) =>
+      ({ id, roomType: 'entire_home', propertyType: 'HOUSE', bathrooms: { count: 1, access: 'private', text: '1 bath' }, registration: 'STR1', photoUrls: [] }) as unknown as Listing;
+    const hotel = (id: string, roomType: string, propertyType: string) =>
+      ({ id, roomType, propertyType, bathrooms: null, registration: null, photoUrls: [] }) as unknown as Listing;
+    const listings = [home('1'), home('2'), home('3'), home('4'), home('5'), home('6'), hotel('7', 'private_room', 'HOTEL'), hotel('8', 'hotel_room', 'BOUTIQUE_HOTEL')];
+    const area = { id: 'anchorage-ak' } as Area;
+    const rates = fillRates(listings, [area], new Map([[area, listings.map((l) => l.id)]]));
+    expect(rates['registration.anchorage-ak']).toBe(1);
+    expect(rates['bathrooms.anchorage-ak']).toBe(1);
+    expect(rates['bathrooms']).toBe(0.75);
   });
 });
 
