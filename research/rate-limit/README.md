@@ -22,7 +22,7 @@ Airbnb's "safety net" answers every GraphQL operation with HTTP 401, the header 
 
 `test/refusal.test.ts` checks that a default client's starts stay below 85% of each window's lowest measured limit.
 
-The client's pace is set by `DEFAULT_BUCKET_CAPACITY` and `DEFAULT_BUCKET_REFILL_PER_SECOND` in `src/identity.ts`. What callers are promised is `contract/sustained-load.json`, which only the maintainer changes: a default client's sustained batch (`scripts/sustained-load.ts`) passes on every runner at the minimum pace.
+The client's pace is set by `DEFAULT_BUCKET_CAPACITY`, `DEFAULT_BUCKET_REFILL_PER_SECOND` and `DEFAULT_CONCURRENCY` in `src/scheduler.ts`. What callers are promised is `contract/sustained-load.json`, which only the maintainer changes: a default client's sustained batch (`scripts/sustained-load.ts`) passes on every runner at the minimum pace.
 
 ## How the live check watches it
 
@@ -43,7 +43,7 @@ When the live check fails on the rate limit or files a `rateLimit.*` notice, fin
    ```
 
    `analyze.ts` shows, for each window length, the most requests of one operation any IP address sent without a refusal beside the counts at each refusal.
-4. Update `model.json` to agree with the observations, then the pace in `src/identity.ts`. Pushing a pace change runs the sustained-load test on five runners (`sustained-load.yml`).
+4. Update `model.json` to agree with the observations, then the pace in `src/scheduler.ts`. Pushing a pace change runs the sustained-load test on five runners (`sustained-load.yml`).
 
 ## Files
 

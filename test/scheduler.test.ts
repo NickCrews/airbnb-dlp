@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { Scheduler } from '../src/scheduler.ts';
+import { Scheduler, type SchedulerOptions } from '../src/scheduler.ts';
 import { manualClock } from '../src/testing/index.ts';
 
 const tick = () => new Promise((r) => setImmediate(r));
+const options = (o: Partial<SchedulerOptions> = {}): SchedulerOptions => ({ capacity: 1, refillPerSecond: 1, concurrency: 10, ...o });
 
 describe('Scheduler', () => {
-  it('spaces request starts by the rate', async () => {
+  it('spaces request starts by the refill rate once the bucket is empty', async () => {
     const clock = manualClock(0);
-    const s = new Scheduler(clock, 2, 10);
+    const s = new Scheduler(clock, options({ refillPerSecond: 2 }));
     const starts: number[] = [];
     const signal = new AbortController().signal;
     for (let i = 0; i < 3; i++) void s.acquire(1, signal).then((release) => { starts.push(clock.now()); release(); });
@@ -18,7 +19,7 @@ describe('Scheduler', () => {
 
   it('caps requests in flight', async () => {
     const clock = manualClock(0);
-    const s = new Scheduler(clock, 1000, 2);
+    const s = new Scheduler(clock, options({ capacity: 100, concurrency: 2 }));
     const signal = new AbortController().signal;
     const releases: (() => void)[] = [];
     for (let i = 0; i < 3; i++) void s.acquire(1, signal).then((r) => releases.push(r));
@@ -31,7 +32,7 @@ describe('Scheduler', () => {
 
   it('serves waiting calls round-robin, so a long call cannot starve another', async () => {
     const clock = manualClock(0);
-    const s = new Scheduler(clock, 1, 1);
+    const s = new Scheduler(clock, options({ concurrency: 1 }));
     const signal = new AbortController().signal;
     const order: number[] = [];
     const take = (call: number) => s.acquire(call, signal).then((r) => { order.push(call); r(); });
@@ -43,7 +44,7 @@ describe('Scheduler', () => {
 
   it('rejects a waiter whose signal aborts', async () => {
     const clock = manualClock(0);
-    const s = new Scheduler(clock, 1, 1);
+    const s = new Scheduler(clock, options({ concurrency: 1 }));
     const busy = await s.acquire(1, new AbortController().signal);
     const ac = new AbortController();
     const p = s.acquire(2, ac.signal);
@@ -51,54 +52,20 @@ describe('Scheduler', () => {
     await expect(p).rejects.toThrow('stop');
     busy();
   });
-});
 
-describe('Scheduler pace', () => {
-  it('starts at the initial rate and speeds up with healthy responses, up to the ceiling', () => {
-    const s = new Scheduler(manualClock(0), 20, 8, { initial: 2 });
-    expect(s.requestsPerSecond).toBe(2);
-    for (let i = 0; i < 5; i++) s.succeeded();
-    expect(s.requestsPerSecond).toBeCloseTo(2 * 1.1 ** 5);
-    for (let i = 0; i < 200; i++) s.succeeded();
-    expect(s.requestsPerSecond).toBe(20);
-  });
-
-  it('halves on a rate limit, then creeps back up rather than jumping', () => {
-    const s = new Scheduler(manualClock(0), 20, 8, { initial: 8 });
-    s.rateLimited(0);
-    expect(s.requestsPerSecond).toBe(4);
-    s.succeeded();
-    expect(s.requestsPerSecond).toBeCloseTo(4 + 0.5 / 4);
-  });
-
-  it('never goes below the floor', () => {
-    const s = new Scheduler(manualClock(0), 20, 8, { initial: 0.2 });
-    for (let i = 0; i < 5; i++) s.rateLimited(0);
-    expect(s.requestsPerSecond).toBe(0.1);
-  });
-
-  it('holds every request back for the pause a rate limit asks for', async () => {
+  it('holds every request back for a pause, and reports it', async () => {
     const clock = manualClock(0);
-    const s = new Scheduler(clock, 1000, 10);
+    const pauses: [number, number][] = [];
+    const s = new Scheduler(clock, options({ capacity: 100, onPause: (rate, ms) => pauses.push([rate, ms]) }));
     const signal = new AbortController().signal;
-    s.rateLimited(5000);
+    s.pause(5000);
     let started = -1;
     void s.acquire(1, signal).then((release) => {
       started = clock.now();
       release();
     });
-    for (let i = 0; i < 6; i++) {
-      clock.advance(1000);
-      await tick();
-    }
+    for (let i = 0; i < 6; i++) { clock.advance(1000); await tick(); }
     expect(started).toBe(5000);
-  });
-
-  it('reports slowdowns and speedups of 10% or more', () => {
-    const reports: [number, string][] = [];
-    const s = new Scheduler(manualClock(0), 20, 8, { initial: 2, onPace: (rate, reason) => reports.push([rate, reason]) });
-    s.succeeded();
-    s.rateLimited(1000);
-    expect(reports.map((r) => r[1])).toEqual(['faster', 'rate-limited']);
+    expect(pauses).toEqual([[1, 5000]]);
   });
 });

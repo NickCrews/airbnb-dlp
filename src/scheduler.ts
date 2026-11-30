@@ -5,105 +5,74 @@ interface Waiter {
   reject(reason: unknown): void;
 }
 
-/** Why the pace changed, as the trace reports it. */
-export type PaceReason = 'faster' | 'rate-limited';
+/**
+ * A default client's pace, set from measurements of Airbnb's limits
+ * (research/rate-limit/README.md). Airbnb refuses an IP address that sends
+ * about 1,265 requests of one operation in 5 minutes, or about 125 in 12
+ * seconds, and the refusal lasts longer than a call could wait. It gives no
+ * warning first, so the pace is fixed below those limits rather than found by
+ * speeding up until refused: a bucket of DEFAULT_BUCKET_CAPACITY starts, refilled
+ * at DEFAULT_BUCKET_REFILL_PER_SECOND, with at most DEFAULT_CONCURRENCY in
+ * flight. test/refusal.test.ts checks them against the measured limits.
+ * Callers can only lower them.
+ */
+export const DEFAULT_BUCKET_CAPACITY = 40;
+export const DEFAULT_BUCKET_REFILL_PER_SECOND = 3.3;
+export const DEFAULT_CONCURRENCY = 8;
 
-export interface PaceOptions {
-  /** The rate to start at. Default: the ceiling, which keeps the pace fixed until something reports back. */
-  initial?: number;
-  /** Receives each change of rate that matters: every slowdown, and speedups of 10% or more. */
-  onPace?: (rate: number, reason: PaceReason, pauseMs: number) => void;
-  /**
-   * A token bucket on request starts: it holds at most `capacity` tokens,
-   * gains `refillPerSecond` tokens a second, and each start takes one.
-   * Default: no limit.
-   */
-  bucket?: { capacity: number; refillPerSecond: number };
+export interface SchedulerOptions {
+  /** The most request starts the bucket holds: how many can go at once. */
+  capacity: number;
+  /** Starts the bucket regains each second: the pace after the first `capacity`. */
+  refillPerSecond: number;
+  /** The most requests in flight. */
+  concurrency: number;
+  /** Receives each pause, with the refill rate. */
+  onPause?: (refillPerSecond: number, pauseMs: number) => void;
 }
 
-/** The slowest the pace goes after rate limits, in requests a second. */
-export const MIN_REQUESTS_PER_SECOND = 0.1;
-/** Speedup per healthy response before the first rate limit: the pace finds its level quickly. */
-const SLOW_START_FACTOR = 1.1;
-/** Speedup per healthy response after a rate limit: rate += this / rate, so it creeps back up. */
-const ADDITIVE_INCREASE = 0.5;
-
 /**
- * One request budget for a client: a spacing between request starts that
- * adapts to Airbnb's responses, and a cap on requests in flight. Slots go
- * round-robin across the calls that are waiting, so a long call cannot starve
- * another.
- *
- * The pace works like TCP's congestion control. Each healthy response speeds
- * it up: by 10% until the first rate limit, then by a little. A rate limit
- * halves it, pauses every request for the server's Retry-After, and makes half
- * the old rate the point where fast speedup stops. The pace never goes above
- * the ceiling, which callers can only lower.
- *
- * Airbnb also limits an IP address's requests like a token bucket, so starts
- * draw on one as well: up to the bucket's capacity go at the pace, and after
- * that starts go at its refill rate.
+ * One request budget for a client: a token bucket on request starts, and a cap
+ * on requests in flight. Each start takes a token; the bucket holds at most
+ * `capacity` and gains `refillPerSecond` a second. Slots go round-robin across
+ * the calls that are waiting, so a long call cannot starve another. A rate
+ * limit with a Retry-After pauses every request for that long.
  */
 export class Scheduler {
-  private rate: number;
-  private readonly ceiling: number;
-  private slowStartUntil: number;
-  private reportedRate: number;
-  private readonly onPace: PaceOptions['onPace'];
+  private readonly onPause: SchedulerOptions['onPause'];
   private readonly concurrency: number;
   private readonly queues = new Map<number, Waiter[]>();
   private ring: number[] = [];
   private turn = 0;
   private active = 0;
-  private nextAt = -Infinity;
+  private pausedUntil = -Infinity;
   private pumping = false;
   private readonly clock: Clock;
-  private readonly bucket: { capacity: number; refillPerSecond: number } | null;
+  private readonly capacity: number;
+  private readonly refillPerSecond: number;
   private tokens: number;
   private filledAt: number;
 
-  constructor(clock: Clock, ceiling: number, concurrency: number, options: PaceOptions = {}) {
+  constructor(clock: Clock, options: SchedulerOptions) {
     this.clock = clock;
-    this.ceiling = ceiling;
-    this.rate = Math.min(options.initial ?? ceiling, ceiling);
-    this.reportedRate = this.rate;
-    this.slowStartUntil = ceiling;
-    this.onPace = options.onPace;
-    this.concurrency = concurrency;
-    this.bucket = options.bucket ?? null;
-    this.tokens = this.bucket?.capacity ?? 0;
+    this.capacity = options.capacity;
+    this.refillPerSecond = options.refillPerSecond;
+    this.concurrency = options.concurrency;
+    this.onPause = options.onPause;
+    this.tokens = options.capacity;
     this.filledAt = clock.now();
   }
 
-  /** The current pace, in requests a second. */
-  get requestsPerSecond(): number {
-    return this.rate;
-  }
-
-  /** A response Airbnb served normally: speed up. */
-  succeeded(): void {
-    const next = this.rate < this.slowStartUntil ? this.rate * SLOW_START_FACTOR : this.rate + ADDITIVE_INCREASE / this.rate;
-    this.rate = Math.min(this.ceiling, next);
-    if (this.rate >= this.reportedRate * 1.1 || (this.rate === this.ceiling && this.reportedRate < this.ceiling)) {
-      this.reportedRate = this.rate;
-      this.onPace?.(this.rate, 'faster', 0);
-    }
-  }
-
-  /** A rate limit: halve the pace and hold every request back for `pauseMs`. */
-  rateLimited(pauseMs: number): void {
-    this.rate = Math.max(MIN_REQUESTS_PER_SECOND, this.rate / 2);
-    this.slowStartUntil = this.rate;
-    this.reportedRate = this.rate;
-    this.nextAt = Math.max(this.nextAt, this.clock.now() + pauseMs);
-    this.onPace?.(this.rate, 'rate-limited', pauseMs);
+  /** Holds every request back for `pauseMs`, as a rate limit's Retry-After asks. */
+  pause(pauseMs: number): void {
+    this.pausedUntil = Math.max(this.pausedUntil, this.clock.now() + pauseMs);
+    this.onPause?.(this.refillPerSecond, pauseMs);
   }
 
   /** Tokens in the bucket now. */
   private refill(): number {
-    if (!this.bucket) return Infinity;
     const now = this.clock.now();
-    this.tokens = Math.min(this.bucket.capacity, this.tokens + ((now - this.filledAt) / 1000) * this.bucket.refillPerSecond);
+    this.tokens = Math.min(this.capacity, this.tokens + ((now - this.filledAt) / 1000) * this.refillPerSecond);
     this.filledAt = now;
     return this.tokens;
   }
@@ -113,7 +82,7 @@ export class Scheduler {
     const tokens = this.refill();
     if (tokens >= 1) return 0;
     // Whole milliseconds: a fraction can be lost against the clock's value and never pass.
-    return Math.ceil(((1 - tokens) / this.bucket!.refillPerSecond) * 1000);
+    return Math.ceil(((1 - tokens) / this.refillPerSecond) * 1000);
   }
 
   /** Resolves with a release function once a request may start. */
@@ -178,7 +147,7 @@ export class Scheduler {
     this.pumping = true;
     try {
       while (this.active < this.concurrency && this.hasWaiters()) {
-        const wait = Math.max(this.nextAt - this.clock.now(), this.bucketWait());
+        const wait = Math.max(this.pausedUntil - this.clock.now(), this.bucketWait());
         if (wait > 0) {
           await this.clock.sleep(wait, new AbortController().signal);
           continue;
@@ -186,8 +155,7 @@ export class Scheduler {
         const waiter = this.next();
         if (!waiter) break;
         this.active++;
-        if (this.bucket) this.tokens -= 1;
-        this.nextAt = Math.max(this.clock.now(), this.nextAt) + 1000 / this.rate;
+        this.tokens -= 1;
         let released = false;
         waiter.resolve(() => {
           if (released) return;

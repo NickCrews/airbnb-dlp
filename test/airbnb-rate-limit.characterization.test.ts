@@ -1,7 +1,7 @@
 /**
  * How Airbnb counts an IP address's requests before its safety net refuses
  * it, as recorded in research/rate-limit/observations.json and modelled in
- * research/rate-limit/model.json. The client's pace (src/identity.ts) rests on
+ * research/rate-limit/model.json. The client's pace (src/scheduler.ts) rests on
  * these: test/refusal.test.ts checks it against the model's windows.
  */
 import { readFileSync } from 'node:fs';

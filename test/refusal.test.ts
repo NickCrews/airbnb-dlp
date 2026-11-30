@@ -54,15 +54,16 @@ function manualTime(): Clock {
 }
 
 describe('the token bucket', () => {
-  it("lets the bucket's capacity through at the pace, then starts at the refill rate", async () => {
+  it("lets the bucket's capacity through at once, then starts at the refill rate", async () => {
     const clock = manualClock(0);
-    const s = new Scheduler(clock, 1000, 100, { bucket: { capacity: 3, refillPerSecond: 1 } });
+    const s = new Scheduler(clock, { capacity: 3, refillPerSecond: 1, concurrency: 100 });
     const starts: number[] = [];
     const signal = new AbortController().signal;
     for (let i = 0; i < 6; i++) void s.acquire(1, signal).then((release) => { starts.push(clock.now()); release(); });
     for (let i = 0; i < 100; i++) { clock.advance(100); await tick(); }
     expect(starts).toHaveLength(6);
-    expect(starts[2]).toBeLessThan(500);
+    // The first three start together, at the first tick.
+    expect(new Set(starts.slice(0, 3)).size).toBe(1);
     // Past the capacity, each start waits for a token: one a second.
     for (let i = 3; i < 6; i++) expect(starts[i]!).toBeGreaterThanOrEqual((i - 2) * 1000);
   });
