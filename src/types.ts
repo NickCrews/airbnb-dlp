@@ -57,8 +57,9 @@ export interface ClientOptions {
   /**
    * Ceilings: each value can only lower the default. A default client starts
    * at most 40 requests at once, then 3.3 a second, with at most 8 in flight;
-   * requestsPerSecond lowers the 3.3, concurrency the 8. These stay below the
-   * limits at which Airbnb refuses an IP address for longer than 30 minutes.
+   * requestsPerSecond lowers the 3.3, concurrency the 8. The defaults stay
+   * below the limits past which Airbnb refuses an IP address's API requests;
+   * the refusal then lasts at least 30 minutes.
    */
   limits?: { requestsPerSecond?: number; concurrency?: number };
   /**
@@ -116,10 +117,9 @@ export type TraceEvent =
   | { type: 'retry'; at: number; call: number; request: number; attempt: number; delayMs: number; category: ErrorCategory }
   /**
    * The client paused: after a 429, every request is held back for `pauseMs`.
-   * `requestsPerSecond` is the client's pace after its first requests. The
-   * reason is always `rate-limited`; `faster` is not sent.
+   * `requestsPerSecond` is the client's pace after its first requests.
    */
-  | { type: 'pace'; at: number; requestsPerSecond: number; reason: 'faster' | 'rate-limited'; pauseMs: number };
+  | { type: 'pace'; at: number; requestsPerSecond: number; reason: 'rate-limited'; pauseMs: number };
 
 /** The client method a call came from. */
 export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'reviews';

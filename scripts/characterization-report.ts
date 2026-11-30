@@ -19,6 +19,8 @@ import type { Failure, Report } from './live-check/contract.ts';
 
 export interface SustainedReport {
   passed: boolean;
+  /** Set when the runner's IP address was refused before the client sent anything. */
+  unusable?: Record<string, unknown>;
   problems: string[];
   requests: number;
   requestsPerSecond: number;
@@ -40,6 +42,10 @@ export function characterizationReport(sustained: SustainedReport[], cases: Map<
   const notices: Failure[] = [];
   for (const [i, s] of sustained.entries()) {
     if (s.passed) continue;
+    if (s.unusable) {
+      notices.push({ category: 'Unknown', check: 'rateLimit.runner', message: `run ${i + 1}: the runner's IP address was refused before the client sent anything, so its sustained batch did not run`, detail: JSON.stringify(s.unusable) });
+      continue;
+    }
     const refused = Object.keys(s.statuses).some((code) => code !== '200');
     failures.push({
       category: refused ? 'Blocked' : 'Unknown',

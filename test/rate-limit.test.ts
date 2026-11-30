@@ -27,6 +27,11 @@ describe('the characterization report', () => {
     expect(characterizationReport([failed], new Map()).failures).toMatchObject([{ category: 'Blocked', check: 'rateLimit.sustained' }]);
   });
 
+  it("files a runner whose IP address came already refused as a notice, not as the client's failure", () => {
+    const unusable: SustainedReport = { passed: false, unusable: { homepage: 200, listing: 401 }, problems: [], requests: 0, requestsPerSecond: 0, statuses: {} };
+    expect(characterizationReport([unusable], new Map())).toMatchObject({ failures: [], notices: [{ check: 'rateLimit.runner' }] });
+  });
+
   it('files a notice for each case with a failed test, one that did not finish, and one that ran nothing', () => {
     const { failures, notices } = characterizationReport(
       [passed],

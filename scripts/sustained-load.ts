@@ -11,12 +11,18 @@
  *        and refusals.json.gz: the full exchange of every response that was not a 200.
  *
  * It passes when every listing and calendar ends ok or NotFound, no call ends
- * early, and the whole batch runs at the minimum pace or faster. Exit code 0 on a pass.
+ * early, and the whole batch runs at the minimum pace or faster. Exit code 0 on
+ * a pass. Runner IP addresses are shared, and one can come already refused:
+ * the run first sends one listing request, and if that is refused it reports
+ * the IP address as unusable (`unusable` in report.json, exit code 1) without
+ * judging the client.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { LOCALE, ORIGIN, graphqlRequest, htmlRequest, parseApiKey } from '../src/airbnb.ts';
 import { createClient } from '../src/entry-native.ts';
+import { listingVariables } from '../src/products/listing.ts';
 import { impitTransport } from '../src/transport/impit.ts';
 import type { Recording } from '../src/testing/index.ts';
 import type { Outcome, Result, TraceEvent, Transport } from '../src/types.ts';
@@ -27,6 +33,8 @@ const flag = (name: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const root = new URL('../', import.meta.url);
+/** A listing from the recorded fixtures, for the check before the client starts. */
+const FIRST_FIXTURE_LISTING = (JSON.parse(gunzipSync(readFileSync(new URL('fixtures/listings/anchorage-ak.json.gz', root))).toString()) as { inputs: string[] }).inputs[0]!;
 const bar = JSON.parse(readFileSync(new URL('contract/sustained-load.json', root), 'utf8')) as { area: string; ids: number; minRequestsPerSecond: number };
 const areaId = flag('--area') ?? bar.area;
 const idCount = Number(flag('--ids') ?? bar.ids);
@@ -60,6 +68,26 @@ function keepRefusals(inner: Transport): Transport {
     }
     return response;
   };
+}
+
+// One request before the client starts: is this IP address refused already?
+{
+  const raw = impitTransport();
+  const home = await raw(htmlRequest(`${ORIGIN}/?locale=${LOCALE}`), AbortSignal.timeout(30_000));
+  let status: number | null = null;
+  try {
+    const key = parseApiKey(home.body);
+    status = (await raw(graphqlRequest('StaysPdpSections', listingVariables(FIRST_FIXTURE_LISTING), key, 'USD'), AbortSignal.timeout(30_000))).status;
+  } catch {
+    // No key on the homepage: refused too.
+  }
+  if (status !== 200) {
+    const unusable = { homepage: home.status, listing: status };
+    writeFileSync(join(outDir, 'report.json'), `${JSON.stringify({ area: area.id, passed: false, unusable, problems: [`this IP address was refused before the client sent anything: ${JSON.stringify(unusable)}`], requests: 0, requestsPerSecond: 0, statuses: {} }, null, 2)}\n`);
+    writeFileSync(join(outDir, 'summary.md'), `### Sustained load: inconclusive\n\nThis runner's IP address was refused before the client sent anything: \`${JSON.stringify(unusable)}\`.\n`);
+    console.log(`INCONCLUSIVE: this IP address was refused before the client sent anything: ${JSON.stringify(unusable)}`);
+    process.exit(1);
+  }
 }
 
 const trace: TraceEvent[] = [];
