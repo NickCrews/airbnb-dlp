@@ -30,13 +30,26 @@ export interface Observation extends WindowCounts {
   plan: Plan | null;
   requests: number;
   seconds: number;
-  refusal: { status: number; safetyNet: string | null; afterRequests: number; afterSeconds: number } | null;
+  /** The first refusal; body is its first 300 characters, null where the measurement kept none. */
+  refusal: { status: number; safetyNet: string | null; body: string | null; afterRequests: number; afterSeconds: number } | null;
+  /** What each probe after the refusal got: statuses of a listing request with the same key, a calendar request, a /rooms page, the homepage, a listing request with a freshly fetched key, and one on a new transport. */
+  probes: Probe[];
   /** Seconds after the refusal it was seen to clear, or null. */
   clearedAfterSeconds: number | null;
   /** The last probe that still found it refused, in seconds after it. */
   refusedStillAfterSeconds: number | null;
   /** What the counts leave out or assume. */
   note?: string;
+}
+
+export interface Probe {
+  afterSeconds: number;
+  sameKey: number;
+  otherOperation: number;
+  roomsPage: number;
+  homepage: number;
+  freshKey: number | null;
+  newTransport: number;
 }
 
 export interface Observations {
@@ -51,8 +64,8 @@ const ndjson = <T>(path: string) => readFileSync(path, 'utf8').trim().split('\n'
 interface OldFindings {
   rps: number;
   sent: { requests: number; ms: number };
-  refusal: { status: number; safetyNet: string | null; afterRequests: number; afterMs: number } | null;
-  probes: { afterMs: number; sameKey: number }[];
+  refusal: { status: number; safetyNet: string | null; body?: string; afterRequests: number; afterMs: number } | null;
+  probes: { afterMs: number; sameKey: number; otherOperation: number; roomsPage: number; homepage: number; freshKey: number | null; newTransport: number }[];
   clearedAfterMs: number | null;
 }
 
@@ -67,7 +80,8 @@ export function fromFindings(f: Findings | OldFindings, sends: Send[] | null, ru
     plan,
     requests: f.sent.requests,
     seconds: Math.round(f.sent.ms / 1000),
-    refusal: f.refusal && { status: f.refusal.status, safetyNet: f.refusal.safetyNet, afterRequests: f.refusal.afterRequests, afterSeconds: Math.round(f.refusal.afterMs / 100) / 10 },
+    refusal: f.refusal && { status: f.refusal.status, safetyNet: f.refusal.safetyNet, body: f.refusal.body ?? null, afterRequests: f.refusal.afterRequests, afterSeconds: Math.round(f.refusal.afterMs / 100) / 10 },
+    probes: f.probes.map(({ afterMs, ...statuses }) => ({ afterSeconds: afterMs / 1000, ...statuses })),
     clearedAfterSeconds: f.clearedAfterMs === null ? null : f.clearedAfterMs / 1000,
     refusedStillAfterSeconds: stillRefused.length > 0 ? Math.max(...stillRefused) : null,
     ...(sends ? {} : { note: 'sends rebuilt at the fixed pace; the run\'s 90 or so search requests, sent about 100 s before the first, are left out' }),
@@ -91,7 +105,8 @@ export function fromTrace(trace: TraceEvent[], run: string, name: string): Obser
     plan: null,
     requests: sends.length,
     seconds: Math.round((sends.at(-1)?.at ?? 0) / 1000),
-    refusal: first ? { status: first.status, safetyNet: null, afterRequests: sends.indexOf(first) + 1, afterSeconds: Math.round(first.at / 100) / 10 } : null,
+    refusal: first ? { status: first.status, safetyNet: null, body: null, afterRequests: sends.indexOf(first) + 1, afterSeconds: Math.round(first.at / 100) / 10 } : null,
+    probes: [],
     clearedAfterSeconds: null,
     refusedStillAfterSeconds: null,
     ...counts,
@@ -118,7 +133,7 @@ function main(): void {
     const d = join(dir, entry);
     if (existsSync(join(d, 'unusable.json'))) {
       const u = readJson<{ name: string; plan: Plan; unusable: Record<string, unknown> }>(join(d, 'unusable.json'));
-      added.push({ name: u.name, run, kind: 'unusable', plan: u.plan, requests: 0, seconds: 0, refusal: null, clearedAfterSeconds: null, refusedStillAfterSeconds: null, note: `refused before the plan started: ${JSON.stringify(u.unusable)}`, maxAccepted: {}, atRefusal: null });
+      added.push({ name: u.name, run, kind: 'unusable', plan: u.plan, requests: 0, seconds: 0, refusal: null, probes: [], clearedAfterSeconds: null, refusedStillAfterSeconds: null, note: `refused before the plan started: ${JSON.stringify(u.unusable)}`, maxAccepted: {}, atRefusal: null });
     } else if (existsSync(join(d, 'findings.json'))) {
       const sends = existsSync(join(d, 'sends.ndjson')) ? ndjson<Send>(join(d, 'sends.ndjson')) : null;
       added.push(fromFindings(readJson<Findings | OldFindings>(join(d, 'findings.json')), sends, run, entry));

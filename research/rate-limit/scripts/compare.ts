@@ -39,7 +39,7 @@ export interface Findings {
   rps: number | null;
   sent: { requests: number; ms: number };
   refusal: { status: number; safetyNet: string | null; afterRequests: number; afterMs: number } | null;
-  probes: { afterMs: number; sameKey: number }[];
+  probes: { afterMs: number; sameKey: number; otherOperation?: number; roomsPage?: number; homepage?: number; freshKey?: number | null; newTransport?: number }[];
   clearedAfterMs: number | null;
 }
 
@@ -80,6 +80,19 @@ export function compare(model: RateLimitModel, sustained: SustainedReport[], fin
         check: 'rateLimit.refusal',
         message: `the refusal at ${f.rps}/s was HTTP ${f.refusal.status} with ${headerName ?? 'no header'}: ${f.refusal.safetyNet ?? 'absent'}; the model expects HTTP ${model.refusal.status} with ${model.refusal.header}`,
       });
+    }
+    // What test/airbnb-safety-net.characterization.test.ts records the refusal as covering, and not covering.
+    const covers = { otherOperation: 401, freshKey: 401, newTransport: 401, roomsPage: 200, homepage: 200 } as const;
+    for (const p of f.probes.filter((p) => p.sameKey === 401)) {
+      const differ = (Object.keys(covers) as (keyof typeof covers)[]).filter((k) => p[k] !== undefined && p[k] !== null && p[k] !== covers[k]);
+      if (differ.length > 0) {
+        notices.push({
+          category: 'Blocked',
+          check: 'rateLimit.scope',
+          message: `${p.afterMs / 1000} s after the refusal at ${f.rps}/s: ${differ.map((k) => `${k} answered ${p[k]}, not ${covers[k]}`).join('; ')}`,
+        });
+        break;
+      }
     }
     const lastProbe = f.probes.at(-1)?.afterMs ?? 0;
     const minMs = model.characterization.lastsAtLeastSeconds * 1000;

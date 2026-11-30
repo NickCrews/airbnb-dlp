@@ -40,7 +40,7 @@
     "status": 401,
     "header": "x-airbnb-safety-net: True",
     "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
-    "covers": "every GraphQL operation, with the same key, a freshly fetched key (the same value) and a new transport; /rooms pages and the homepage still return 200",
+    "covers": "the listing and calendar operations, with the same key, with a key fetched again from the homepage, and on a new transport; /rooms pages and the homepage still return 200",
     "lastsAtLeastSeconds": 1800
   },
   "characterization": {

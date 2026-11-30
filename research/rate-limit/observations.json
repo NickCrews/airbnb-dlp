@@ -9,6 +9,7 @@
    "requests": 1090,
    "seconds": 544,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -55,6 +56,7 @@
    "requests": 1090,
    "seconds": 544,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -101,6 +103,7 @@
    "requests": 1090,
    "seconds": 544,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -147,6 +150,7 @@
    "requests": 1090,
    "seconds": 543,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -193,6 +197,7 @@
    "requests": 1090,
    "seconds": 543,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -248,9 +253,66 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 216,
     "afterSeconds": 21.6
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 60,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 300,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1200,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1800,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 1800,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -338,6 +400,7 @@
    "requests": 1200,
    "seconds": 483,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -392,6 +455,7 @@
    "requests": 1440,
    "seconds": 482,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -446,6 +510,7 @@
    "requests": 1920,
    "seconds": 482,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -502,9 +567,66 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 1264,
     "afterSeconds": 210.5
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 60,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 300,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1200,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1800,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 1800,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -585,6 +707,7 @@
    "requests": 1090,
    "seconds": 544,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -631,6 +754,7 @@
    "requests": 1090,
    "seconds": 544,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -677,6 +801,7 @@
    "requests": 1090,
    "seconds": 543,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -723,6 +848,7 @@
    "requests": 1090,
    "seconds": 544,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -769,6 +895,7 @@
    "requests": 1090,
    "seconds": 544,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -824,9 +951,66 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 140,
     "afterSeconds": 9.4
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 60,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 300,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1200,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1800,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 1800,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -916,9 +1100,66 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 1267,
     "afterSeconds": 281.3
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 60,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 300,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1200,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1800,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 1800,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -1008,9 +1249,66 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 1267,
     "afterSeconds": 253.2
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 60,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 300,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1200,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1800,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 1800,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -1100,9 +1398,66 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 1286,
     "afterSeconds": 233.6
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 60,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 300,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1200,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1800,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 1800,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -1183,6 +1538,7 @@
    "requests": 1090,
    "seconds": 259,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1229,6 +1585,7 @@
    "requests": 1090,
    "seconds": 259,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1275,6 +1632,7 @@
    "requests": 1090,
    "seconds": 259,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1321,6 +1679,7 @@
    "requests": 1090,
    "seconds": 259,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1367,6 +1726,7 @@
    "requests": 1090,
    "seconds": 259,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1422,9 +1782,66 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 122,
     "afterSeconds": 8.7
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 60,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 300,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1200,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1800,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 1800,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -1514,9 +1931,66 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 1267,
     "afterSeconds": 297.9
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 60,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 300,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1200,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1800,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 1800,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -1606,9 +2080,66 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 1274,
     "afterSeconds": 182
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 60,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 300,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1200,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 1800,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 1800,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -1689,6 +2220,7 @@
    "requests": 1092,
    "seconds": 314,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1735,6 +2267,7 @@
    "requests": 1092,
    "seconds": 314,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1781,6 +2314,7 @@
    "requests": 1092,
    "seconds": 314,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1827,6 +2361,7 @@
    "requests": 1092,
    "seconds": 314,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1873,6 +2408,7 @@
    "requests": 1092,
    "seconds": 314,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -1928,9 +2464,30 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 131,
     "afterSeconds": 7.2
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 600,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -2020,9 +2577,30 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 1263,
     "afterSeconds": 180.3
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    },
+    {
+     "afterSeconds": 600,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 600,
    "note": "sends rebuilt at the fixed pace; the run's 90 or so search requests, sent about 100 s before the first, are left out",
@@ -2103,6 +2681,7 @@
    "requests": 1092,
    "seconds": 319,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -2149,6 +2728,7 @@
    "requests": 1092,
    "seconds": 320,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -2195,6 +2775,7 @@
    "requests": 1092,
    "seconds": 320,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -2241,6 +2822,7 @@
    "requests": 1092,
    "seconds": 319,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -2287,6 +2869,7 @@
    "requests": 1092,
    "seconds": 320,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "maxAccepted": {
@@ -2350,9 +2933,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 237,
     "afterSeconds": 27
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -2449,9 +3044,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 225,
     "afterSeconds": 28.5
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -2548,9 +3155,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 116,
     "afterSeconds": 10.4
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -2647,9 +3266,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 130,
     "afterSeconds": 15.2
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -2746,9 +3377,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 236,
     "afterSeconds": 22.8
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 429,
+     "otherOperation": 429,
+     "roomsPage": 429,
+     "homepage": 429,
+     "freshKey": null,
+     "newTransport": 429
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -2842,9 +3485,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 790,
     "afterSeconds": 40.7
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -2934,9 +3589,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 225,
     "afterSeconds": 22.4
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -3026,9 +3693,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 118,
     "afterSeconds": 10.6
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -3118,9 +3797,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 121,
     "afterSeconds": 10.4
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -3210,9 +3901,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 1267,
     "afterSeconds": 140.7
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -3307,6 +4010,7 @@
    "requests": 0,
    "seconds": 0,
    "refusal": null,
+   "probes": [],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": null,
    "note": "refused before the plan started: {\"homepage\":null,\"apiKey\":false,\"listing\":null,\"body\":\"from the job log: MarkerMissingError: homepage has no api_config key\"}",
@@ -3338,9 +4042,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 129,
     "afterSeconds": 15.5
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -3437,9 +4153,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 270,
     "afterSeconds": 28.4
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -3536,9 +4264,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 136,
     "afterSeconds": 20.3
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -3631,9 +4371,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 123,
     "afterSeconds": 10.2
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -3730,9 +4482,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 106,
     "afterSeconds": 13.5
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
@@ -3829,9 +4593,21 @@
    "refusal": {
     "status": 401,
     "safetyNet": "True",
+    "body": "{\"error_code\":401,\"error\":\"authentication_required\",\"error_message\":\"Please login to continue.\",\"redirect_url\":\"/login?safety-net=true\"}",
     "afterRequests": 222,
     "afterSeconds": 24.2
    },
+   "probes": [
+    {
+     "afterSeconds": 15,
+     "sameKey": 401,
+     "otherOperation": 401,
+     "roomsPage": 200,
+     "homepage": 200,
+     "freshKey": 401,
+     "newTransport": 401
+    }
+   ],
    "clearedAfterSeconds": null,
    "refusedStillAfterSeconds": 15,
    "maxAccepted": {
