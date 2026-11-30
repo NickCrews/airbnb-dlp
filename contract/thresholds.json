@@ -26,5 +26,6 @@
     "calendarMonths": 12
   },
   "coverage": { "auditBoxes": 3, "maxMissShare": 0.05 },
-  "maxUnrecognisedValues": 0
+  "maxUnrecognisedValues": 0,
+  "sustained": { "area": "anchorage-ak", "ids": 500, "minRequestsPerSecond": 3, "requestBudget": 1200 }
 }

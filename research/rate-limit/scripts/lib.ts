@@ -3,14 +3,11 @@
  * send log every experiment writes, and the window counts that turn a log
  * into evidence for or against a limit.
  *
- * A limit "C requests in any T seconds" is consistent with the observations
- * when no log ever had more than C requests in a T-second window without a
- * refusal (`maxAccepted[T] <= C`), and every refusal it is meant to explain
- * came with more than C in the T seconds up to it (`atRefusal[T] > C`).
- *
- * Requests are counted per operation: alternating listing and calendar
- * requests at 20 a second ran 395 of each before a refusal, where listing
- * requests alone at 10 a second are refused after about 220.
+ * A limit "C requests in any T seconds" is consistent with a set of
+ * experiments when none had more than C requests in a T-second window without
+ * a refusal (`maxAccepted[T] <= C`), and every refusal it is meant to explain
+ * came with about C in the T seconds up to it (`atRefusal[T]`). Requests are
+ * counted per operation (README.md).
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -81,9 +78,4 @@ export function windowCounts(sends: Send[], windowsS: number[] = WINDOWS_S): Win
     }
   }
   return { maxAccepted, atRefusal };
-}
-
-/** Evenly spaced sends at a fixed pace, for observations recorded before experiments kept send logs. */
-export function fixedPaceSends(rps: number, requests: number, refusedAt: number | null): Send[] {
-  return Array.from({ length: requests }, (_, i) => ({ at: Math.round((i * 1000) / rps), status: refusedAt !== null && i + 1 >= refusedAt ? 401 : 200 }));
 }

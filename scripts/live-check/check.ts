@@ -5,7 +5,7 @@
  * implementation it compares, so both judge "works" by the same checks.
  */
 import type { AirbnbError, ErrorCategory } from '../../src/errors.ts';
-import { isChallenge } from '../../src/classify.ts';
+import { header, isChallenge } from '../../src/classify.ts';
 import { recordingTransport, type Recording } from '../../src/testing/index.ts';
 import type { BBox, Calendar, Client, ClientOptions, Listing, Outcome, Result, SearchHit, SearchQuery, Stay, TraceEvent, Transport } from '../../src/types.ts';
 import { inBox } from '../../src/products/search.ts';
@@ -25,6 +25,8 @@ export interface LiveCheckOptions {
   lib: Library;
   /** The pull-request set: one area, fewer samples. */
   small: boolean;
+  /** Also run the sustained-load stage (thresholds.sustained) at the end. */
+  sustained?: boolean;
   /** Reports from earlier runs, for fill-rate baselines. */
   history: Report[];
   /** Receives the client's trace events, for the benchmark. */
@@ -39,7 +41,7 @@ export interface LiveCheckResult {
   log: string[];
 }
 
-export async function liveCheck({ lib, small, history, trace, print = console.log }: LiveCheckOptions): Promise<LiveCheckResult> {
+export async function liveCheck({ lib, small, sustained = false, history, trace, print = console.log }: LiveCheckOptions): Promise<LiveCheckResult> {
   const { bookableStays, createClient, impitTransport } = lib;
   const { areas: allAreas, thresholds } = loadContract();
   /** Everything the run prints, also written to log.txt so the issue it files can quote it. */
@@ -60,17 +62,25 @@ export async function liveCheck({ lib, small, history, trace, print = console.lo
     return flat.length > max ? `${flat.slice(0, max)}…` : flat;
   }
 
-  /** Logs every exchange: operation, status, size and time, so a failed run shows where it went wrong. */
+  /**
+   * Logs every exchange: operation, status, size and time, so a failed run
+   * shows where it went wrong. With `failuresOnly`, only exchanges other than a 200.
+   */
   let exchanges = 0;
-  function loggingTransport(inner: Transport): Transport {
+  /** Whether the run's first API response was Airbnb's safety net: the IP address was refused before the library sent anything. */
+  let firstApiResponse: 'safety net' | 'other' | null = null;
+  function loggingTransport(inner: Transport, failuresOnly = false): Transport {
     return async (request, signal) => {
       const n = ++exchanges;
       const started = Date.now();
       const what = `${request.method} ${new URL(request.url).pathname}`;
       try {
         const response = await inner(request, signal);
+        if (firstApiResponse === null && new URL(request.url).pathname.startsWith('/api/')) {
+          firstApiResponse = response.status === 401 && header(response.headers, 'x-airbnb-safety-net') === 'True' ? 'safety net' : 'other';
+        }
         const note = isChallenge(response) ? ' (challenge page)' : '';
-        log(`    #${n} ${what} -> ${response.status}${note}, ${response.body.length} bytes, ${Date.now() - started} ms`);
+        if (!failuresOnly || response.status !== 200) log(`    #${n} ${what} -> ${response.status}${note}, ${response.body.length} bytes, ${Date.now() - started} ms`);
         return response;
       } catch (error) {
         log(`    #${n} ${what} -> threw after ${Date.now() - started} ms: ${oneLine(String(error))}`);
@@ -86,12 +96,14 @@ export async function liveCheck({ lib, small, history, trace, print = console.lo
   const today = safeToday(Date.now());
   const failures: Failure[] = [];
   const notices: Failure[] = [];
-  let requests = 0;
-  let blocked: AirbnbError | null = null;
-
-  function remaining(): number {
-    return thresholds.requestBudget - requests;
+  /** Requests the run may make, and has made: the checks share one budget, the sustained stage has its own. */
+  interface Budget {
+    limit: number;
+    used: number;
   }
+  const checksBudget: Budget = { limit: thresholds.requestBudget, used: 0 };
+  const sustainedBudget: Budget = { limit: thresholds.sustained.requestBudget, used: 0 };
+  let blocked: AirbnbError | null = null;
 
   function fail(category: ErrorCategory, check: string, message: string, detail?: string): void {
     failures.push(detail === undefined ? { category, check, message } : { category, check, message, detail });
@@ -116,27 +128,36 @@ export async function liveCheck({ lib, small, history, trace, print = console.lo
     reviews: 8,
   };
 
-  /** Runs one call within its allowance and the run's remaining budget; a block stops the whole run. */
-  async function run<I, T>(name: string, allowance: number, start: (maxRequests: number) => { all(): Promise<{ items: T[]; outcome: Outcome<I> }> }): Promise<{ items: T[]; outcome: Outcome<I> } | null> {
+  /** Runs one call within its allowance and the remaining budget; a block stops the whole run. */
+  async function run<I, T>(
+    name: string,
+    allowance: number,
+    start: (maxRequests: number) => { all(): Promise<{ items: T[]; outcome: Outcome<I> }> },
+    budget: Budget = checksBudget,
+  ): Promise<{ items: T[]; outcome: Outcome<I> } | null> {
     if (blocked) {
       log(`${name}: skipped, the run is blocked`);
       return null;
     }
-    const budget = Math.min(allowance, remaining());
-    if (budget <= 0) {
+    const most = Math.min(allowance, budget.limit - budget.used);
+    if (most <= 0) {
       fail('Unknown', name, 'the run budget is spent; the live check needs fewer requests');
       return null;
     }
-    log(`${name}: up to ${budget} requests (${requests} of ${thresholds.requestBudget} used so far)`);
-    const result = await start(budget).all();
-    requests += result.outcome.requests;
+    log(`${name}: up to ${most} requests (${budget.used} of ${budget.limit} used so far)`);
+    const result = await start(most).all();
+    budget.used += result.outcome.requests;
     const { error, incomplete } = result.outcome;
     const ended = error ? `; ended early: ${error.category}: ${oneLine(error.message)}` : '';
     const partial = incomplete.length > 0 ? `; ${incomplete.length} incomplete (${[...new Set(incomplete.map((i) => i.error.category))].join(', ')})` : '';
     log(`${name}: ${result.items.length} items from ${result.outcome.requests} requests${ended}${partial}`);
     if (result.outcome.error?.category === 'Blocked') {
       blocked = result.outcome.error;
-      fail('Blocked', name, 'Airbnb blocked the run', result.outcome.error.message);
+      if (firstApiResponse === 'safety net') {
+        fail('Blocked', 'runner.refused', "Airbnb's safety net refused this runner's IP address at the run's first API request, before the library could have caused it", result.outcome.error.message);
+      } else {
+        fail('Blocked', name, 'Airbnb blocked the run', result.outcome.error.message);
+      }
     } else if (result.outcome.error) {
       fail(result.outcome.error.category, name, 'the call ended early', result.outcome.error.message);
     }
@@ -326,25 +347,81 @@ export async function liveCheck({ lib, small, history, trace, print = console.lo
     if (n.detail !== undefined) log(`    detail: ${oneLine(n.detail)}`);
   }
 
+  // ---------------------------------------------------------------- sustained load
+
+  /**
+   * A batch the size callers run, well past the volume at which Airbnb refuses
+   * an IP address that goes too fast: a new default client searches an area,
+   * then fetches the listing and the calendar of each of its first `ids`
+   * listings. Every item must end ok or NotFound, no call may end early, and
+   * the stage must run at `minRequestsPerSecond` or faster. Only exchanges
+   * other than a 200 are logged and recorded, which keeps both small.
+   */
+  const sustainedRecordings: Recording[] = [];
+  async function sustainedLoad(): Promise<void> {
+    const bar = thresholds.sustained;
+    const area = allAreas.find((a) => a.id === bar.area);
+    if (!area) {
+      fail('Unknown', 'sustained', `no reference area ${bar.area}`);
+      return;
+    }
+    const inner = loggingTransport(impitTransport(), true);
+    const sustainedTransport: Transport = async (request, signal) => {
+      const response = await inner(request, signal);
+      if (response.status !== 200) {
+        sustainedRecordings.push({ recordedAt: new Date().toISOString(), request: { ...request, headers: { ...request.headers } }, response: { ...response, headers: { ...response.headers } } });
+      }
+      return response;
+    };
+    const sustainedClient = createClient(trace ? { transport: sustainedTransport, trace } : { transport: sustainedTransport });
+    const started = Date.now();
+    const all = sustainedBudget.limit;
+    const search = await run(`sustained.search.${area.id}`, all, (maxRequests) => sustainedClient.search([{ area: { bbox: area.bbox } }], { maxRequests }), sustainedBudget);
+    if (!search) return;
+    const ids = [...new Set(search.items.map((h) => h.listing.id))].slice(0, bar.ids);
+    if (ids.length < bar.ids) fail('ResponseChanged', 'sustained.search', `the search found ${ids.length} listings, fewer than the ${bar.ids} the stage needs`);
+    const fetched: [string, Result<string, unknown>[]][] = [];
+    const listingsRun = await run('sustained.listings', all, (maxRequests) => sustainedClient.listings(ids, { maxRequests }), sustainedBudget);
+    if (listingsRun) fetched.push(['sustained.listings', listingsRun.items]);
+    const calendarsRun = await run('sustained.calendars', all, (maxRequests) => sustainedClient.calendars(ids, { maxRequests }), sustainedBudget);
+    if (calendarsRun) fetched.push(['sustained.calendars', calendarsRun.items]);
+    for (const [name, items] of fetched) {
+      const errors = items.flatMap((r) => (r.ok || r.error.category === 'NotFound' ? [] : [r.error]));
+      if (errors.length > 0) fail(mostCommon(errors.map((e) => e.category)), name, `${errors.length} of ${items.length} failed`, errors[0]!.message);
+    }
+    const seconds = (Date.now() - started) / 1000;
+    const pace = sustainedBudget.used / seconds;
+    log(`sustained: ${sustainedBudget.used} requests in ${seconds.toFixed(0)} s, ${pace.toFixed(2)} a second`);
+    if (!blocked && pace < bar.minRequestsPerSecond) {
+      fail('Unknown', 'sustained.pace', `${sustainedBudget.used} requests in ${seconds.toFixed(0)} s: ${pace.toFixed(2)} a second, below the minimum ${bar.minRequestsPerSecond}`);
+    }
+  }
+  /** A block in the checks, not in the sustained stage, which runs after them all. */
+  const checksBlocked = blocked;
+  if (sustained) {
+    if (blocked) log('sustained: skipped, the run is blocked');
+    else await sustainedLoad();
+  }
+
   // ---------------------------------------------------------------- report
 
-  // A block explains every other failure in the run (empty searches, missing
-  // fields), so only the block is reported: anything else would send the agent
-  // after a symptom of it.
-  const reported = blocked ? failures.filter((f) => f.category === 'Blocked' && !f.check.endsWith('.complete')) : failures;
+  // A block in the checks explains every other failure in them (empty
+  // searches, missing fields), so only the block is reported: anything else
+  // would send the agent after a symptom of it.
+  const reported = checksBlocked ? failures.filter((f) => f.category === 'Blocked' && !f.check.endsWith('.complete')) : failures;
   const report: Report = {
     startedAt,
     finishedAt: new Date().toISOString(),
     small,
-    requests,
+    requests: checksBudget.used + sustainedBudget.used,
     passed: reported.length === 0,
     failures: reported,
     notices,
-    fillRates: blocked ? null : rates,
+    fillRates: checksBlocked ? null : rates,
   };
 
   log('');
-  log(`${report.passed ? 'PASSED' : 'FAILED'}: ${requests} requests; ${reported.length} failures reported`);
+  log(`${report.passed ? 'PASSED' : 'FAILED'}: ${report.requests} requests; ${reported.length} failures reported`);
   for (const f of reported) {
     log(`  [${f.category}] ${f.check}: ${f.message}`);
     if (f.detail !== undefined) log(`    detail: ${oneLine(f.detail)}`);
@@ -355,5 +432,5 @@ export async function liveCheck({ lib, small, history, trace, print = console.lo
     log(`  ${unreported.length} more failures are left out of the report, since the block explains them:`);
     for (const f of unreported) log(`    [${f.category}] ${f.check}: ${f.message}`);
   }
-  return { report, recordings: transport.recordings(), log: logLines };
+  return { report, recordings: [...transport.recordings(), ...sustainedRecordings], log: logLines };
 }

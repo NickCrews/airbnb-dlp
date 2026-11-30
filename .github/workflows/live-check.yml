@@ -11,6 +11,10 @@ on:
           change did not cause (AGENTS.md)
         type: string
         default: ''
+      sustained:
+        description: Also run the sustained-load stage, about 1,100 more requests
+        type: boolean
+        default: false
   # Every pull request runs it, because `live-check (node)` is a required check on main.
   pull_request:
 permissions:
@@ -27,7 +31,7 @@ jobs:
     # just answered with a 429.
     if: inputs.file_from_run == ''
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -59,9 +63,15 @@ jobs:
         id: run
         env:
           SIZE: ${{ (github.event_name == 'pull_request' || matrix.runtime != 'node') && '--small' || '' }}
+          EVENT: ${{ github.event_name }}
+          SUSTAINED_INPUT: ${{ inputs.sustained }}
         run: |
+          # The sustained-load stage runs on node once a day, on the 08:17 run, or when asked for.
+          SUSTAINED=''
+          if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then SUSTAINED=--sustained; fi
+          if [ "$SUSTAINED_INPUT" = true ]; then SUSTAINED=--sustained; fi
           case "${{ matrix.runtime }}" in
-            node) node scripts/live-check/run.ts $SIZE --history .live-check/history --out .live-check/out ;;
+            node) node scripts/live-check/run.ts $SIZE $SUSTAINED --history .live-check/history --out .live-check/out ;;
             bun)  bun scripts/live-check/run.ts $SIZE --out .live-check/out ;;
             deno) deno run -A scripts/live-check/run.ts $SIZE --out .live-check/out ;;
           esac
@@ -85,110 +95,12 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # Airbnb's rate limit, each job on a runner of its own. Every run: a default
-  # client's sustained batch (scripts/sustained-load.ts). Scheduled runs, and
-  # pull requests that change the characterization, also: the live
-  # characterization cases (test/characterization/), each of which leaves its
-  # runner's IP address refused for longer than 30 minutes. The 08:17 run
-  # probes the safety net for 10 minutes to check how long it lasts.
-  rate-limit-plan:
-    if: inputs.file_from_run == ''
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      measures: ${{ steps.plan.outputs.measures }}
-      lasts: ${{ steps.plan.outputs.lasts }}
-    steps:
-      - id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          cases='"safety-net","short-window","long-window","per-operation"'
-          measures='["client"]'
-          if [ "$EVENT" = schedule ]; then
-            measures="[\"client\",$cases]"
-          elif [ "$EVENT" = pull_request ] && gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -Eq '^(test/characterization/|research/rate-limit/scripts/(experiment|lib)\.ts$)'; then
-            measures="[\"client\",$cases]"
-          fi
-          if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then lasts=600; else lasts=60; fi
-          echo "measures=$measures" >> "$GITHUB_OUTPUT"
-          echo "lasts=$lasts" >> "$GITHUB_OUTPUT"
-
-  rate-limit-measure:
-    name: rate limit (${{ matrix.measure }})
-    needs: rate-limit-plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        measure: ${{ fromJSON(needs.rate-limit-plan.outputs.measures) }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - name: Measure
-        env:
-          MEASURE: ${{ matrix.measure }}
-          CHARACTERIZE_LASTS: ${{ needs.rate-limit-plan.outputs.lasts }}
-        run: |
-          mkdir -p "rate-limit-out/$MEASURE"
-          if [ "$MEASURE" = client ]; then
-            node scripts/sustained-load.ts --out "rate-limit-out/$MEASURE" || true
-          else
-            CHARACTERIZE="$MEASURE" CHARACTERIZE_OUT=rate-limit-out pnpm exec vitest run test/characterization/ \
-              --reporter=default --reporter=json --outputFile.json="rate-limit-out/$MEASURE/vitest.json" || true
-          fi
-      - if: always()
-        uses: actions/upload-artifact@v5
-        with:
-          name: rate-limit-${{ matrix.measure }}
-          path: rate-limit-out/
-          retention-days: 90
-          if-no-files-found: ignore
-
-  # Writes the jobs as a live-check report, which file-issues files on
-  # scheduled runs: a failed sustained batch as a failure, a failed
-  # characterization test as a notice. On a pull request, either fails this job.
-  rate-limit:
-    name: rate limit
-    needs: rate-limit-measure
-    if: always() && needs.rate-limit-measure.result != 'skipped'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with: { node-version: 22, package-manager-cache: false }
-      - uses: actions/download-artifact@v5
-        with: { pattern: rate-limit-*, path: rate-limit-in, merge-multiple: true }
-      - env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          node scripts/characterization-report.ts rate-limit-in --out .live-check/out $([ "$EVENT" = schedule ] || echo --strict)
-      - if: always()
-        run: cat .live-check/out/log.txt >> "$GITHUB_STEP_SUMMARY" || true
-      - if: always()
-        uses: actions/upload-artifact@v5
-        with:
-          name: live-check-report-rate-limit
-          path: |
-            .live-check/out/report.json
-            .live-check/out/log.txt
-          retention-days: 90
-          if-no-files-found: ignore
-
   file-issues:
     name: file issues
-    needs: [run, rate-limit]
+    needs: run
     if: >-
       always() &&
-      ((github.event_name == 'schedule' && (needs.run.result == 'success' || needs.run.result == 'failure' || needs.rate-limit.result == 'success' || needs.rate-limit.result == 'failure')) || inputs.file_from_run != '')
+      ((github.event_name == 'schedule' && (needs.run.result == 'success' || needs.run.result == 'failure')) || inputs.file_from_run != '')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
