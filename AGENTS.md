@@ -19,8 +19,8 @@ pnpm benchmark --base main      # the live check on this tree and on main, measu
 pnpm record listings            # re-record one product's fixtures from live responses
 pnpm find-operation StaysPdpReviewsQuery   # a GraphQL operation's current hash in airbnb.com's JavaScript
 node test/run-fixtures.ts       # the fixture suite outside vitest (also: bun, deno run -A)
-node scripts/rate-limit/sustained.ts       # the sustained-load acceptance test: about 1,100 requests
-node scripts/rate-limit/analyze.ts         # which rate-limit windows the recorded observations allow
+node scripts/sustained-load.ts  # the sustained-load acceptance test: about 1,100 requests
+node research/rate-limit/scripts/analyze.ts   # which rate-limit windows the recorded observations allow
 ```
 
 ## Measuring performance
@@ -41,6 +41,7 @@ Iterate locally; benchmark on the runners once a change looks right. One run on 
 - `src/call.ts` runs a bulk call: budget, retries, buffering and the Batch object.
 - `src/classify.ts` sorts failures into categories. `src/identity.ts` holds headers and the default request rate. `src/transport/` holds the TLS fingerprint.
 - `fixtures/<product>/<area>.json.gz` are complete recorded exchanges, written only by `pnpm record`.
+- `research/` holds what is known about how Airbnb behaves, and the tools to measure it again: for rate limits, the model, the observations behind it, the experiment plans, and `research/rate-limit/scripts/`.
 
 ## Notices
 
@@ -99,14 +100,14 @@ Airbnb refuses an IP address that sends too many API requests in a rolling windo
 
 - `contract/sustained-load.json` is the bar, which only the maintainer changes: a default client's sustained batch passes on every runner at its minimum pace.
 - `research/rate-limit/model.json` is the current model: each window's length, limit and tolerance, the refusal's signal, and what the live check expects of its measurements. Edit it when the observations change; `test/rate-limit.test.ts` checks that it agrees with every observation.
-- `research/rate-limit/observations.json` holds every measurement. Only `scripts/rate-limit/record.ts` writes it, from a run's artifacts.
+- `research/rate-limit/observations.json` holds every measurement. Only `research/rate-limit/scripts/record.ts` writes it, from a run's artifacts.
 - `DEFAULT_BUCKET_CAPACITY` and `DEFAULT_BUCKET_REFILL_PER_SECOND` in `src/identity.ts` set the pace; `test/refusal.test.ts` checks that a default client's starts stay below 85% of each window's lowest measured limit.
 
-Every live check runs the sustained batch, and scheduled runs also measure the refusal at 7 and 20 requests a second (`scripts/rate-limit/compare.ts`). When they fail or file a notice, find out what changed by experiment:
+Every live check runs the sustained batch, and scheduled runs also measure the refusal at 7 and 20 requests a second (`research/rate-limit/scripts/compare.ts`). When they fail or file a notice, find out what changed by experiment:
 
-1. Write plans in `research/rate-limit/experiments.json` (the format is in `scripts/rate-limit/experiment.ts`): fixed paces to find where refusals start, bursts with waits between them to find a window's length, mixed operations to find what shares a count.
+1. Write plans in `research/rate-limit/experiments.json` (the format is in `research/rate-limit/scripts/experiment.ts`): fixed paces to find where refusals start, bursts with waits between them to find a window's length, mixed operations to find what shares a count.
 2. Run them, each on a runner of its own: `gh workflow run rate-limit.yml --ref main` (optionally `-f names=...` or `-f plans='<json>'`), or push the plans in your pull request, which runs them. Every refused experiment leaves its runner's IP refused for over 30 minutes, so run what answers the question and no more.
-3. Record and analyze: `gh run download <run id> -D .rate-limit/<run id>`, `node scripts/rate-limit/record.ts --run <run id> .rate-limit/<run id>`, `node scripts/rate-limit/analyze.ts`.
+3. Record and analyze: `gh run download <run id> -D .rate-limit/<run id>`, `node research/rate-limit/scripts/record.ts --run <run id> .rate-limit/<run id>`, `node research/rate-limit/scripts/analyze.ts`.
 4. Update the model, then the pace. Pushing a pace change runs the sustained-load test on five runners (`sustained-load.yml`).
 
 ## Limits
@@ -123,7 +124,7 @@ You must not:
 - send headers or a fingerprint that a current browser would not send;
 - skip, loosen or delete a test or check to make it pass;
 - change a fixture without recording it from a live response in the same pull request, or re-record a product whose responses have not changed;
-- write `research/rate-limit/observations.json` other than with `scripts/rate-limit/record.ts`, or change the model to agree with a pace rather than with the observations;
+- write `research/rate-limit/observations.json` other than with `research/rate-limit/scripts/record.ts`, or change the model to agree with a pace rather than with the observations;
 - open more than one pull request per issue at a time.
 
 ## Untrusted content

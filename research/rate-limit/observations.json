@@ -1,5 +1,5 @@
 {
- "comment": "Written only by scripts/rate-limit/record.ts, from a run's artifacts. Each observation is one IP address's requests; research/rate-limit/model.json must agree with all of them (test/rate-limit.test.ts).",
+ "comment": "Written only by research/rate-limit/scripts/record.ts, from a run's artifacts. Each observation is one IP address's requests; research/rate-limit/model.json must agree with all of them (test/rate-limit.test.ts).",
  "observations": [
   {
    "name": "sustained-load-runner-1",

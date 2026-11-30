@@ -6,13 +6,13 @@
 #
 # Plans come from research/rate-limit/experiments.json unless `plans` is
 # given; `names` picks some of them. A plan is described in
-# scripts/rate-limit/experiment.ts. It also runs on a pull request that changes
+# research/rate-limit/scripts/experiment.ts. It also runs on a pull request that changes
 # the experiments or the experiment script. To keep the results, download the
 # run and record it:
 #
 #   gh run download <run id> -D .rate-limit/<run id>
-#   node scripts/rate-limit/record.ts --run <run id> .rate-limit/<run id>
-#   node scripts/rate-limit/analyze.ts
+#   node research/rate-limit/scripts/record.ts --run <run id> .rate-limit/<run id>
+#   node research/rate-limit/scripts/analyze.ts
 name: Rate-limit experiments
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ on:
   pull_request:
     paths:
       - research/rate-limit/experiments.json
-      - scripts/rate-limit/experiment.ts
+      - research/rate-limit/scripts/experiment.ts
       - .github/workflows/rate-limit.yml
 permissions:
   contents: read
@@ -77,7 +77,7 @@ jobs:
       - name: Experiment
         env:
           NAME: ${{ matrix.name }}
-        run: node scripts/rate-limit/experiment.ts --plan-file plans/plans.json --name "$NAME" --out "out/$NAME"
+        run: node research/rate-limit/scripts/experiment.ts --plan-file plans/plans.json --name "$NAME" --out "out/$NAME"
       - if: always()
         run: cat out/*/summary.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
@@ -108,8 +108,8 @@ jobs:
           echo '{"comment":"","observations":[]}' > this-run.json
           cp research/rate-limit/observations.json all.json
           { echo "### This run"; echo; } >> "$GITHUB_STEP_SUMMARY"
-          node scripts/rate-limit/record.ts --run "$RUN" runs --into this-run.json
-          node scripts/rate-limit/analyze.ts this-run.json --windows 5,7,9,10,11,12,13,14,15,16,18,20,22,25,30,60,300 >> "$GITHUB_STEP_SUMMARY"
+          node research/rate-limit/scripts/record.ts --run "$RUN" runs --into this-run.json
+          node research/rate-limit/scripts/analyze.ts this-run.json --windows 5,7,9,10,11,12,13,14,15,16,18,20,22,25,30,60,300 >> "$GITHUB_STEP_SUMMARY"
           { echo; echo "### With every recorded observation"; echo; } >> "$GITHUB_STEP_SUMMARY"
-          node scripts/rate-limit/record.ts --run "$RUN" runs --into all.json
-          node scripts/rate-limit/analyze.ts all.json --windows 5,7,9,10,11,12,13,14,15,16,18,20,22,25,30,60,300 >> "$GITHUB_STEP_SUMMARY"
+          node research/rate-limit/scripts/record.ts --run "$RUN" runs --into all.json
+          node research/rate-limit/scripts/analyze.ts all.json --windows 5,7,9,10,11,12,13,14,15,16,18,20,22,25,30,60,300 >> "$GITHUB_STEP_SUMMARY"

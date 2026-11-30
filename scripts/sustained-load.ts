@@ -3,7 +3,7 @@
  * request volume where Airbnb starts refusing an IP, the way a caller does,
  * and checks the outcome against the bar in contract/sustained-load.json.
  *
- *   node scripts/rate-limit/sustained.ts [--area <id>] [--ids <n>] [--min-rps <n>] [--out <dir>]
+ *   node scripts/sustained-load.ts [--area <id>] [--ids <n>] [--min-rps <n>] [--out <dir>]
  *
  * --area, --ids and --min-rps default to the contract's; another value is for
  * exploring, not for passing the bar.
@@ -16,17 +16,17 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { createClient } from '../../src/entry-native.ts';
-import { impitTransport } from '../../src/transport/impit.ts';
-import type { Recording } from '../../src/testing/index.ts';
-import type { Outcome, Result, TraceEvent, Transport } from '../../src/types.ts';
+import { createClient } from '../src/entry-native.ts';
+import { impitTransport } from '../src/transport/impit.ts';
+import type { Recording } from '../src/testing/index.ts';
+import type { Outcome, Result, TraceEvent, Transport } from '../src/types.ts';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const root = new URL('../../', import.meta.url);
+const root = new URL('../', import.meta.url);
 const bar = JSON.parse(readFileSync(new URL('contract/sustained-load.json', root), 'utf8')) as { area: string; ids: number; minRequestsPerSecond: number };
 const areaId = flag('--area') ?? bar.area;
 const idCount = Number(flag('--ids') ?? bar.ids);

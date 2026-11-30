@@ -14,11 +14,11 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { makeCreateClient } from '../../src/client.ts';
-import { replayTransport, type Recording } from '../../src/testing/index.ts';
-import type { Clock, SearchQuery } from '../../src/types.ts';
+import { makeCreateClient } from '../../../src/client.ts';
+import { replayTransport, type Recording } from '../../../src/testing/index.ts';
+import type { Clock, SearchQuery } from '../../../src/types.ts';
 
-const root = new URL('../../', import.meta.url);
+const root = new URL('../../../', import.meta.url);
 
 /** Window lengths, in seconds, that logs are summarised over. */
 export const WINDOWS_S = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 22, 25, 30, 40, 50, 60, 90, 120, 180, 240, 280, 300, 320, 360, 420, 480, 600];

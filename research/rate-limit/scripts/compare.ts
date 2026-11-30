@@ -3,7 +3,7 @@
  * research/rate-limit/model.json and writes them as a live-check report, which
  * the live check's file-issues job files like its own.
  *
- *   node scripts/rate-limit/compare.ts <dir> [--out <dir>] [--strict]
+ *   node research/rate-limit/scripts/compare.ts <dir> [--out <dir>] [--strict]
  *
  * --strict        exit code 1 on any failure or notice; without it, the report alone says so.
  * --expect-paces  a notice when a pace the model expects has no measurement.
@@ -16,7 +16,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Failure, Report } from '../live-check/contract.ts';
+import type { Failure, Report } from '../../../scripts/live-check/contract.ts';
 
 export interface RateLimitModel {
   refusal: { status: number; header: string };
@@ -98,7 +98,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!dir) throw new Error('usage: compare.ts <dir> [--out <dir>]');
   const outIndex = args.indexOf('--out');
   const outDir = resolve(outIndex >= 0 ? args[outIndex + 1]! : '.rate-limit/compare');
-  const model = JSON.parse(readFileSync(new URL('../../research/rate-limit/model.json', import.meta.url), 'utf8')) as RateLimitModel;
+  const model = JSON.parse(readFileSync(new URL('../model.json', import.meta.url), 'utf8')) as RateLimitModel;
   const sustained: SustainedReport[] = [];
   const findings: Findings[] = [];
   for (const entry of readdirSync(dir)) {

@@ -3,7 +3,7 @@
  * the only way that file is written. Download the run's artifacts first:
  *
  *   gh run download <run id> -D .rate-limit/<run id>
- *   node scripts/rate-limit/record.ts --run <run id> .rate-limit/<run id> [--into <file>]
+ *   node research/rate-limit/scripts/record.ts --run <run id> .rate-limit/<run id> [--into <file>]
  *
  * --into  another observations file to add to, e.g. to analyze a run without recording it.
  *
@@ -16,11 +16,11 @@
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { TraceEvent } from '../../src/types.ts';
+import type { TraceEvent } from '../../../src/types.ts';
 import type { Findings, Plan } from './experiment.ts';
 import { type Send, type WindowCounts, fixedPaceSends, windowCounts } from './lib.ts';
 
-export const OBSERVATIONS = new URL('../../research/rate-limit/observations.json', import.meta.url);
+export const OBSERVATIONS = new URL('../observations.json', import.meta.url);
 
 export interface Observation extends WindowCounts {
   name: string;
@@ -112,7 +112,7 @@ function main(): void {
   const repo = process.env.GITHUB_REPOSITORY ?? 'NickCrews/airbnb-dlp';
   const run = /^\d+$/.test(runArg) ? `https://github.com/${repo}/actions/runs/${runArg}` : runArg;
   const file = existsSync(target) ? readJson<Observations>(target.pathname) : { comment: '', observations: [] };
-  file.comment = 'Written only by scripts/rate-limit/record.ts, from a run\'s artifacts. Each observation is one IP address\'s requests; research/rate-limit/model.json must agree with all of them (test/rate-limit.test.ts).';
+  file.comment = 'Written only by research/rate-limit/scripts/record.ts, from a run\'s artifacts. Each observation is one IP address\'s requests; research/rate-limit/model.json must agree with all of them (test/rate-limit.test.ts).';
   const added: Observation[] = [];
   for (const entry of readdirSync(dir).sort()) {
     const d = join(dir, entry);

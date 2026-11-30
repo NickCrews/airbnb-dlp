@@ -87,8 +87,8 @@ jobs:
 
   # Measures Airbnb's refusal of one IP address, each measurement on a runner
   # of its own. Every run: a default client's sustained batch
-  # (scripts/rate-limit/sustained.ts). Scheduled runs also: listing requests at
-  # 7 and 20 a second until Airbnb refuses one (scripts/rate-limit/experiment.ts),
+  # (scripts/sustained-load.ts). Scheduled runs also: listing requests at
+  # 7 and 20 a second until Airbnb refuses one (research/rate-limit/scripts/experiment.ts),
   # which leaves that runner's IP refused for longer than 30 minutes; the 08:17
   # run probes the refusal for 10 minutes to see how long it lasts.
   rate-limit-plan:
@@ -128,10 +128,10 @@ jobs:
           PROBES: ${{ needs.rate-limit-plan.outputs.probes }}
         run: |
           if [ "$MEASURE" = client ]; then
-            node scripts/rate-limit/sustained.ts --out "rate-limit-out/$MEASURE" || true
+            node scripts/sustained-load.ts --out "rate-limit-out/$MEASURE" || true
           else
             plan=$(jq -cn --arg name "$MEASURE" --argjson probes "$PROBES" '{name: $name, phases: [{rps: ($name | ltrimstr("pace-") | tonumber)}], maxSeconds: 300, probes: $probes}')
-            node scripts/rate-limit/experiment.ts --plan "$plan" --out "rate-limit-out/$MEASURE"
+            node research/rate-limit/scripts/experiment.ts --plan "$plan" --out "rate-limit-out/$MEASURE"
           fi
       - if: always()
         uses: actions/upload-artifact@v5
@@ -160,9 +160,9 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           if [ "$EVENT" = schedule ]; then
-            node scripts/rate-limit/compare.ts rate-limit-in --expect-paces --out .live-check/out
+            node research/rate-limit/scripts/compare.ts rate-limit-in --expect-paces --out .live-check/out
           else
-            node scripts/rate-limit/compare.ts rate-limit-in --strict --out .live-check/out
+            node research/rate-limit/scripts/compare.ts rate-limit-in --strict --out .live-check/out
           fi
       - if: always()
         run: cat .live-check/out/log.txt >> "$GITHUB_STEP_SUMMARY" || true

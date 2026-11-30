@@ -6,7 +6,7 @@
  * addresses, so read the two side by side: a window explains a set of
  * refusals when their counts cluster just above the most it accepted.
  *
- *   node scripts/rate-limit/analyze.ts [observations.json] [--windows 5,10,30,300]
+ *   node research/rate-limit/scripts/analyze.ts [observations.json] [--windows 5,10,30,300]
  *
  * Default: research/rate-limit/observations.json, every window length recorded.
  */

@@ -4,8 +4,8 @@
  * until the refusal clears. Run each experiment on an IP address of its own:
  * a refusal lasts longer than 30 minutes and spoils any later experiment there.
  *
- *   node scripts/rate-limit/experiment.ts --plan '<json>' [--out <dir>]
- *   node scripts/rate-limit/experiment.ts --plan-file <file> --name <name> [--out <dir>]
+ *   node research/rate-limit/scripts/experiment.ts --plan '<json>' [--out <dir>]
+ *   node research/rate-limit/scripts/experiment.ts --plan-file <file> --name <name> [--out <dir>]
  *
  * A plan is { name, phases, maxSeconds?, probes? }:
  *   phases      in order. { rps, requests } or { rps, seconds } sends at a pace for a count or a time;
@@ -32,14 +32,14 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { LOCALE, ORIGIN, graphqlRequest, htmlRequest, parseApiKey } from '../../src/airbnb.ts';
-import { header } from '../../src/classify.ts';
-import { safeToday } from '../../src/dates.ts';
-import { calendarVariables } from '../../src/products/calendar.ts';
-import { listingVariables } from '../../src/products/listing.ts';
-import { impitTransport } from '../../src/transport/impit.ts';
-import type { Recording } from '../../src/testing/index.ts';
-import type { Transport, TransportRequest, TransportResponse } from '../../src/types.ts';
+import { LOCALE, ORIGIN, graphqlRequest, htmlRequest, parseApiKey } from '../../../src/airbnb.ts';
+import { header } from '../../../src/classify.ts';
+import { safeToday } from '../../../src/dates.ts';
+import { calendarVariables } from '../../../src/products/calendar.ts';
+import { listingVariables } from '../../../src/products/listing.ts';
+import { impitTransport } from '../../../src/transport/impit.ts';
+import type { Recording } from '../../../src/testing/index.ts';
+import type { Transport, TransportRequest, TransportResponse } from '../../../src/types.ts';
 import { type Send, fixtureIds, windowCounts } from './lib.ts';
 
 export type Operation = 'listing' | 'calendar' | 'page';

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { type Findings, type RateLimitModel, type SustainedReport, compare } from '../scripts/rate-limit/compare.ts';
-import { WINDOWS_S, fixedPaceSends, windowCounts } from '../scripts/rate-limit/lib.ts';
-import type { Observations } from '../scripts/rate-limit/record.ts';
+import { type Findings, type RateLimitModel, type SustainedReport, compare } from '../research/rate-limit/scripts/compare.ts';
+import { WINDOWS_S, fixedPaceSends, windowCounts } from '../research/rate-limit/scripts/lib.ts';
+import type { Observations } from '../research/rate-limit/scripts/record.ts';
 
 const read = <T>(path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8')) as T;
 const model = read<RateLimitModel & { windows: { seconds: number; limit: number; tolerance: number }[]; unexplained: { observation: string }[] }>('../research/rate-limit/model.json');

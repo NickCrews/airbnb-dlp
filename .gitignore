@@ -4,3 +4,4 @@ dist
 .live-check/
 .benchmark/
 benchmark-out/
+.rate-limit/

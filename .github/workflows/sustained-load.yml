@@ -27,7 +27,7 @@ on:
       - src/identity.ts
       - src/scheduler.ts
       - src/transport/**
-      - scripts/rate-limit/sustained.ts
+      - scripts/sustained-load.ts
       - contract/sustained-load.json
       - .github/workflows/sustained-load.yml
 permissions:
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/rate-limit/sustained.ts --out sustained-load-out
+      - run: node scripts/sustained-load.ts --out sustained-load-out
       - if: always()
         run: cat sustained-load-out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()
