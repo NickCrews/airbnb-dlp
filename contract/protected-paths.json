@@ -11,6 +11,8 @@
     "pnpm-workspace.yaml",
     ".npmrc",
     "scripts/live-check/",
+    "test/live/",
+    "vitest.config.ts",
     "scripts/drill/",
     "scripts/path-check.ts",
     "scripts/api-snapshot.ts",

@@ -4,19 +4,19 @@ These instructions are the same for a human contributor and for a coding agent. 
 
 ## What the library promises
 
-The public contract is in `contract/` and in the design doc's "Public contract" section: the exported API (`contract/api-snapshot.d.ts.txt`), the live-check thresholds (`contract/thresholds.json`) and the reference areas (`contract/reference-areas.json`). A change that keeps the contract is a patch. Only the maintainer changes the contract.
+The public contract is in `contract/` and in the design doc's "Public contract" section: the exported API (`contract/api-snapshot.d.ts.txt`), the live check, whose tests hold their own thresholds (`test/live/`), and the reference areas (`contract/reference-areas.ts`). A change that keeps the contract is a patch. Only the maintainer changes the contract.
 
 ## Commands
 
 ```bash
 pnpm install
-pnpm test                       # unit and fixture tests
+pnpm test                       # unit and fixture tests: every test not tagged `network`
 pnpm typecheck
 pnpm lint
 pnpm api-snapshot               # fails if the public API changed
-pnpm live-check --small         # live run against airbnb.com: about 55 requests
-pnpm live-check --sustained     # the full live run, then a default client's sustained batch: about 1,250 requests
-pnpm benchmark --base main      # the live check on this tree and on main, measured: about 110 requests
+pnpm live-check                 # the live check against airbnb.com: about 150 requests
+pnpm live-check:all             # the live check with its slow tests, a default client's sustained batch: about 1,250 requests
+pnpm benchmark --base main      # the live check on this tree and on main, measured: about 300 requests
 pnpm record listings            # re-record one product's fixtures from live responses
 pnpm find-operation StaysPdpReviewsQuery   # a GraphQL operation's current hash in airbnb.com's JavaScript
 node test/run-fixtures.ts       # the fixture suite outside vitest (also: bun, deno run -A)
@@ -26,13 +26,11 @@ node test/run-fixtures.ts       # the fixture suite outside vitest (also: bun, d
 
 The benchmark runs the live check, so "works" means the same thing in both: an implementation completes when its live check passes. It adds what the client's trace shows: wall time, requests, refusals, retries, latency and bytes, in total and per product.
 
-- Locally: `pnpm benchmark` measures this working tree, uncommitted changes included. `--base main` (or any git ref or directory) also measures the base on the same machine and reports a speed ratio: base time / candidate time, so above 1 is faster. Results go to `.benchmark/`: `benchmark.json`, `summary.md`, and each side's trace (`<side>.trace.ndjson`), log and report.
-- On several IP addresses: push a branch, then `gh workflow run benchmark.yml --ref main -f candidate=<branch, SHA or PR number>`. Five runners each run `pnpm benchmark --base main` and a last job merges them and applies `contract/benchmark.json`: the candidate's live check passes on every runner, it is refused no more often than the base, and it runs at least 0.9 times as fast. Read the result with `gh run download <run id> -n benchmark-merged`.
-- Pacing: `--sustained` (on the runners, `-f sustained=true`) adds the live check's sustained-load stage to each side: a default client's batch of 500 listings and 500 calendars, past the volume where Airbnb refuses an IP address that goes too fast. A pull request that changes `src/scheduler.ts`, `src/call.ts`, `src/client.ts` or `src/transport/` gets it on the runners without asking.
+- Locally: `pnpm benchmark` measures this working tree, uncommitted changes included. `--base main` (or any git ref or directory) also measures the base on the same machine and reports a speed ratio: base time / candidate time, so above 1 is faster. Results go to `.benchmark/`: `benchmark.json`, `summary.md`, and for each side a `<side>/` directory with its live check's output and its trace (`trace.ndjson`).
+- On several IP addresses: push a branch, then `gh workflow run benchmark.yml --ref main -f candidate=<branch, SHA or PR number>`. Five runners each run `pnpm benchmark --base main` and a last job merges them and applies `contract/benchmark.ts`: the candidate's live check passes on every runner, it is refused no more often than the base, and it runs at least 0.9 times as fast. Read the result with `gh run download <run id> -n benchmark-merged`.
+- Pacing: `--sustained` (on the runners, `-f sustained=true`) adds the live check's slow tests, its sustained load, to each side: a default client's batch of 500 listings and 500 calendars, past the volume where Airbnb refuses an IP address that goes too fast. A pull request that changes `src/scheduler.ts`, `src/call.ts`, `src/client.ts` or `src/transport/` gets it on the runners without asking.
 
 Iterate locally; benchmark on the runners once a change looks right. One run on one machine shows whether something works, not whether it is stable.
-
-## How the code is laid out
 
 ## How the code is laid out
 
@@ -41,11 +39,12 @@ Iterate locally; benchmark on the runners once a change looks right. One run on 
 - `src/call.ts` runs a bulk call: budget, retries, buffering and the Batch object.
 - `src/classify.ts` sorts failures into categories. `src/identity.ts` holds headers, and `src/scheduler.ts` the default pace. `src/transport/` holds the TLS fingerprint.
 - `fixtures/<product>/<area>.json.gz` are complete recorded exchanges, written only by `pnpm record`.
+- `test/live/` is the live check: one vitest file whose tests run in order through one client at the library's defaults. Tags say what a test does: `network` sends requests to airbnb.com, and `slow` takes more than 5 minutes. `pnpm test` leaves out `network`. A live-check run writes its output to `.live-check/out/`: `results.json`, `log.txt`, `recordings.json.gz`, `fill-rates.json` and `notices/`.
 - `research/` holds what is known about how Airbnb behaves, and the tools to measure it again. Nothing in `src/` or `test/` depends on it.
 
 ## Notices
 
-Some live-check findings are notices rather than failures: the library still works, but something needs triage, and may need a decision only the maintainer can make. A notice does not fail the run. Each is filed as its own issue labelled `live-check-notice` and `agent-repair`, apart from the failure issue, and starts a repair session like a failure does. The live check's log prints it as a `NOTICE` line; its values are in the notice's `detail` in `report.json`, in the run's `live-check-report-*` artifacts.
+Some live-check findings are notices rather than failures: the library still works, but something needs triage, and may need a decision only the maintainer can make. A notice does not fail the run. Each is filed as its own issue labelled `live-check-notice` and `agent-repair`, apart from the failure issue, and starts a repair session like a failure does. The live check's log prints it as a `NOTICE` line; its values are in `notices/<check>.json`, in the run's `live-check-report-*` artifacts.
 
 - **A value outside a closed set** (a `values.<field>` notice): Airbnb sent a room type, bedroom line or bathroom line the library maps to null. Look at the values. If one is a new wording of a value the library already has, such as another way of writing a shared bath, fix the parser in `src/products/` and open a pull request as for a failure. If one is a value not yet in the set, such as a fifth room type or a new bathroom access, adding it changes the public contract: hand the issue over (step 3) with the value and how many listings had it. If the issue has both, fix the wordings: once the fix merges, the next run files the remaining values as a new notice.
 
@@ -57,19 +56,19 @@ Some live-check findings are notices rather than failures: the library still wor
 gh workflow run live-check.yml -f file_from_run=<the failed run's id>
 ```
 
-That files an issue through the live-check bot from the failed run's report and log, without sending anything to airbnb.com, and the repair agent takes it from there. Say on your pull request that you filed it. Re-run your own check once the repair has merged or the block has cleared.
+That files an issue through the live-check bot from the failed run's results and log, without sending anything to airbnb.com, and the repair agent takes it from there. Say on your pull request that you filed it. Re-run your own check once the repair has merged or the block has cleared.
 
 ## Repairing a failure
 
-A failing live check opens an issue, and every issue starts a repair session. The issue lists the failed checks, each with a category guessed from status codes and parse results; the guess is not a diagnosis. The issue quotes the live check's log: each stage, each request with its status, and each failure. The recorded exchanges, bodies included, are in the failing run's `live-check-*` artifact (`gh run download <run id>`).
+A failing live check opens an issue, and every issue starts a repair session. The issue lists the failing tests with their assertion messages, which name error categories guessed from status codes and parse results; the guess is not a diagnosis. The issue quotes the live check's log: each call, and each request with its status. The recorded exchanges, bodies included, are in the failing run's `live-check-*` artifact (`gh run download <run id>`).
 
 ### 1. Triage
 
-Reproduce before changing anything: run `pnpm live-check --small`, or replay the artifact's recordings. Then decide what actually broke:
+Reproduce before changing anything: run `pnpm live-check`, or replay the artifact's recordings. Then decide what actually broke:
 
 - **Requests are refused** (a 4xx other than 403, 428 or 429). Usually a rotated persisted-query hash: `pnpm find-operation <Operation>` finds the current one in airbnb.com's JavaScript, including chunks a page loads only on demand, such as the reviews modal's, which a listing page's own `<script>` tags do not include. Update `OPERATIONS` in `src/airbnb.ts`. The JavaScript can carry a newer hash than one that still works, since Airbnb accepts several for a while; when the old one is rejected, the JavaScript's is the one to use. Airbnb sometimes changes an operation's variables at the same time, and the chunk that holds the hash also holds the code that builds them.
 - **Responses changed**: a response parses wrongly, or a fill-rate or range check fails. Fix the parser in `src/products/`. Parsers find fields by key name and shape rather than fixed paths; keep them that way.
-- **Refused by the rate limit** (a 401 with `x-airbnb-safety-net: True`, or a `sustained.*` failure). Airbnb refuses an IP address that sends too many requests in a window, for longer than 30 minutes. `runner.refused` means the IP address was refused at the run's first API request, before the library sent anything that could cause it: if your own run passes, close the issue as not reproduced. Otherwise `research/rate-limit/README.md` says what is known about the limit and how to measure it again; the pace is in `src/scheduler.ts`.
+- **Refused by the rate limit** (a 401 with `x-airbnb-safety-net: True`, or a failure in the sustained load). Airbnb refuses an IP address that sends too many requests in a window, for longer than 30 minutes. A failure whose message starts `runner refused` means the IP address was refused at the run's first API request, before the library sent anything that could cause it: if your own run passes, close the issue as not reproduced. Otherwise `research/rate-limit/README.md` says what is known about the limit and how to measure it again; the pace is in `src/scheduler.ts`.
 - **Blocked** (403, 428, 429 or Akamai's challenge page). Assume it is fixable: most blocks come from how fast or how bursty the requests are. Read the request timing in the log: which request was refused, what kind (an API call or an HTML page such as `/rooms/<id>`), and how many came just before it. Find out whether the requests or the volume caused it. Compare what the library sends with what a current browser sends to airbnb.com: headers in `src/identity.ts`, the TLS fingerprint profile in `src/transport/`. If they differ, make them match. If the run went faster than Airbnb allows, lower the defaults in `src/scheduler.ts`. If the requests already look like a current browser's and stay within Airbnb's limit, the block is Airbnb's decision about this client: hand the issue over (step 3).
 - **Server or network errors** (5xx, timeouts). Check whether it persists. A 5xx on one operation while others succeed is often a malformed request, which is a repair. Failures across every operation that your own run does not reproduce are an outage: close the issue as not reproduced.
 

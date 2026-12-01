@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { type ArmResult, type MachineResult, armMetrics, merge, mergedSummary } from '../scripts/benchmark/lib.ts';
-import type { Report } from '../scripts/live-check/contract.ts';
+import type { LiveResults } from '../scripts/live-check/results.ts';
 import type { TraceEvent } from '../src/types.ts';
 
-const contract = { small: true, runners: 5, minSpeedRatio: 0.9 };
+const contract = { runners: 5, minSpeedRatio: 0.9 };
 
 function arm(wallMs: number, overrides: Partial<ArmResult> = {}): ArmResult {
   return {
@@ -74,7 +74,7 @@ describe('benchmark verdict', () => {
 });
 
 describe('benchmark metrics', () => {
-  it('reads requests, refusals, bytes and per-product time from the trace', () => {
+  it('reads wall time, requests, refusals, bytes and per-product time from the trace', () => {
     const events: TraceEvent[] = [
       { type: 'call.start', at: 0, call: 1, product: 'listings' },
       { type: 'request', at: 0, call: 1, request: 1, attempt: 0, method: 'GET', url: 'https://www.airbnb.com/rooms/1', queuedMs: 5 },
@@ -83,10 +83,16 @@ describe('benchmark metrics', () => {
       { type: 'response', at: 1100, call: 1, request: 2, attempt: 0, status: 429, bytes: 10, ms: 100, category: 'Blocked' },
       { type: 'call.end', at: 1100, call: 1, product: 'listings', items: 2, requests: 2, incomplete: 1, error: 'Blocked' },
     ];
-    const report: Report = { startedAt: '2026-11-27T00:00:00Z', finishedAt: '2026-11-27T00:00:01Z', small: true, requests: 2, passed: false, failures: [{ category: 'Blocked', check: 'listings', message: 'Airbnb blocked the run' }], notices: [], fillRates: null };
-    const a = armMetrics(events, report, { source: '.', commit: null, wallMs: 1100 });
-    expect(a).toMatchObject({ requests: 2, refusals: 1, bytes: 1010, queuedMs: 905, error: 'Blocked', completed: false });
+    const results: LiveResults = {
+      passed: false,
+      startedAt: '2026-11-27T00:00:00Z',
+      finishedAt: '2026-11-27T00:00:01Z',
+      tests: 1,
+      failures: [{ test: 'listings > fetches 8 sampled listings in each area', message: 'Airbnb blocked the run at listings.austin-tx' }],
+    };
+    const a = armMetrics(events, results, { source: '.', commit: null });
+    expect(a).toMatchObject({ wallMs: 1100, requests: 2, refusals: 1, bytes: 1010, queuedMs: 905, error: 'Blocked', completed: false });
     expect(a.products.listings).toMatchObject({ calls: 1, items: 2, requests: 2, ms: 1100, bytes: 1010 });
-    expect(a.problems).toEqual(['[Blocked] listings: Airbnb blocked the run']);
+    expect(a.problems).toEqual(['listings > fetches 8 sampled listings in each area: Airbnb blocked the run at listings.austin-tx']);
   });
 });

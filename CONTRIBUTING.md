@@ -10,7 +10,7 @@ pnpm test                       # unit and fixture tests
 pnpm typecheck
 pnpm lint
 pnpm api-snapshot               # fails if the public API changed
-pnpm live-check --small         # live run against airbnb.com: about 40 requests
+pnpm live-check                 # the live check against airbnb.com: about 150 requests
 ```
 
 ## How the library stays working

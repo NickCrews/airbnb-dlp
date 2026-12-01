@@ -12,6 +12,8 @@
 /pnpm-workspace.yaml @NickCrews
 /.npmrc @NickCrews
 /scripts/live-check/ @NickCrews
+/test/live/ @NickCrews
+/vitest.config.ts @NickCrews
 /scripts/drill/ @NickCrews
 /scripts/path-check.ts @NickCrews
 /scripts/api-snapshot.ts @NickCrews
