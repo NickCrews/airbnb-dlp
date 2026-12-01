@@ -3,6 +3,7 @@ import { isProtected, protectedPatterns } from '../scripts/path-check.ts';
 import { AGENT_LABEL, LABEL, NOTICE_LABELS, checksMarker, describe as describeFailure, issueBody, issueLabels, logExcerpt, noticeBody, noticeMarker } from '../scripts/live-check/file-issues.ts';
 import { checkFillRates, fillRates } from '../scripts/live-check/fill-rates.ts';
 import { checkClosedSets } from '../scripts/live-check/closed-sets.ts';
+import { checkRegistration } from '../scripts/live-check/registration.ts';
 import type { Listing } from '../src/types.ts';
 import { loadContract, type Report } from '../scripts/live-check/contract.ts';
 
@@ -111,29 +112,33 @@ describe('fill rates', () => {
     expect(rates['locationSubtitle']).toBe(0.8);
     expect(rates['locationVerified']).toBe(0.8);
   });
-  it('measures registration only in the sentinel area, without hotel rooms', () => {
-    const home = (id: string, registration: string | null) =>
-      ({ id, roomType: 'entire_home', propertyType: 'HOUSE', registration, photoUrls: [] }) as unknown as Listing;
-    const hotel = (id: string, roomType: string, propertyType: string) =>
-      ({ id, roomType, propertyType, registration: null, photoUrls: [] }) as unknown as Listing;
-    const listings = [
-      home('1', 'STR1'), home('2', 'STR2'), home('3', 'STR3'), home('4', 'STR4'), home('5', 'STR5'), home('6', null),
-      hotel('7', 'private_room', 'HOTEL'), hotel('8', 'hotel_room', 'BOUTIQUE_HOTEL'), home('9', null),
-    ];
-    const rates = fillRates(listings, { area: 'anchorage-ak', ids: ['1', '2', '3', '4', '5', '6', '7', '8'] });
-    expect(rates['registration.anchorage-ak']).toBeCloseTo(5 / 6);
-    expect(Object.keys(rates).filter((k) => k.startsWith('registration'))).toEqual(['registration.anchorage-ak']);
-    expect(Object.keys(rates).filter((k) => k.startsWith('bathrooms.'))).toEqual([]);
+});
+
+describe('registration', () => {
+  const { thresholds } = loadContract();
+  const { area } = thresholds.registration;
+  const home = (id: string, registration: string | null) =>
+    ({ id, roomType: 'entire_home', propertyType: 'HOUSE', registration, photoUrls: [] }) as unknown as Listing;
+  const hotel = (id: string, roomType: string, propertyType: string) =>
+    ({ id, roomType, propertyType, registration: null, photoUrls: [] }) as unknown as Listing;
+  const homes = (shown: number, missing: number) => [
+    ...Array.from({ length: shown }, (_, i) => home(`s${i}`, `STR${i}`)),
+    ...Array.from({ length: missing }, (_, i) => home(`m${i}`, null)),
+  ];
+  it('passes at the minimum share', () => {
+    expect(checkRegistration(homes(4, 4), thresholds)).toEqual([]);
   });
-  it('holds the registration sentinel to its fixed floor, not the baseline', () => {
-    const { area, min } = thresholds.registrationSentinel;
-    const field = `registration.${area}`;
-    const now = Date.parse('2026-11-26T12:00:00Z');
-    const past = Array.from({ length: 6 }, (_, i) => ({ ...report(new Date(now - i * 4 * 3_600_000).toISOString(), []), fillRates: { [field]: 1 } }));
-    expect(checkFillRates({ [field]: min }, past, thresholds, now)).toEqual([]);
-    const failures = checkFillRates({ [field]: 0 }, past, thresholds, now);
-    expect(failures.map((f) => f.check)).toEqual([`fill.${field}`]);
-    expect(failures[0]!.message).toContain('fixed floor');
+  it('fails below the minimum share', () => {
+    const failures = checkRegistration(homes(1, 7), thresholds);
+    expect(failures.map((f) => f.check)).toEqual([`registration.${area}`]);
+    expect(failures[0]!.message).toContain('1 of 8');
+  });
+  it('leaves hotel rooms out', () => {
+    const listings = [...homes(5, 0), hotel('h1', 'private_room', 'HOTEL'), hotel('h2', 'hotel_room', 'BOUTIQUE_HOTEL'), hotel('h3', 'hotel_room', 'HOTEL'), hotel('h4', 'hotel_room', 'HOTEL'), hotel('h5', 'hotel_room', 'HOTEL'), hotel('h6', 'hotel_room', 'HOTEL')];
+    expect(checkRegistration(listings, thresholds)).toEqual([]);
+  });
+  it('says nothing about too few listings', () => {
+    expect(checkRegistration(homes(0, 4), thresholds)).toEqual([]);
   });
 });
 

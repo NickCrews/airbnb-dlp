@@ -12,6 +12,7 @@ import { inBox } from '../../src/products/search.ts';
 import { safeToday, addDays } from '../../src/dates.ts';
 import { type Area, type Failure, type Report, loadContract, sampleEvenly } from './contract.ts';
 import { checkFillRates, fillRates } from './fill-rates.ts';
+import { checkRegistration } from './registration.ts';
 import { checkClosedSets } from './closed-sets.ts';
 
 /** The parts of a library build the live check runs: its client, a helper, and its default transport. */
@@ -339,13 +340,20 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     const outside = areaListings.filter((l) => l.location && !inBox(box, l.location.lat, l.location.lng));
     if (outside.length > 0) fail('ResponseChanged', `listings.${area.id}.coordinates`, `${outside.length} listing pages place the listing outside the area`);
   }
-  const sentinelArea = areas.find((a) => a.id === thresholds.registrationSentinel.area);
-  const rates = fillRates(listings, sentinelArea && { area: sentinelArea.id, ids: sampled.get(sentinelArea) ?? [] });
+  const rates = fillRates(listings);
   if (!blocked) failures.push(...checkFillRates(rates, history, thresholds));
   for (const n of checkClosedSets(listings, thresholds)) {
     notices.push(n);
     log(`  NOTICE [${n.category}] ${n.check}: ${n.message}`);
     if (n.detail !== undefined) log(`    detail: ${oneLine(n.detail)}`);
+  }
+
+  // ---------------------------------------------------------------- registration
+
+  const registrationArea = areas.find((a) => a.id === thresholds.registration.area);
+  if (registrationArea && !blocked) {
+    const ids = new Set(sampled.get(registrationArea));
+    failures.push(...checkRegistration(listings.filter((l) => ids.has(l.id)), thresholds));
   }
 
   // ---------------------------------------------------------------- sustained load
