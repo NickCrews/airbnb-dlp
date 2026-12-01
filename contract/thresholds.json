@@ -1,7 +1,8 @@
 {
-  "requestBudget": 150,
+  "requestBudget": 165,
   "sampleListingsPerArea": 8,
-  "fetchSuccessShare": { "listings": 0.875, "calendars": 0.875, "priceQuotes": 0.75, "reviews": 0.875 },
+  "fetchSuccessShare": { "listings": 0.875, "calendars": 0.875, "priceQuotes": 0.75, "reviews": 0.875, "hosts": 0.875 },
+  "hostListings": 0.875,
   "baselineDays": 14,
   "baselineTolerance": 0.15,
   "starting": {
