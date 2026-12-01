@@ -254,7 +254,7 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     },
     // Three-bedroom homes are rare in the cheap band, so this filter uses a higher one.
     { name: 'minBedrooms', query: { minBedrooms: 3, nightlyPrice: { min: 250, max: 260 } }, page: (l) => l.bedrooms?.count == null || l.bedrooms.count >= 3 },
-    { name: 'propertyGroups', query: { propertyGroups: ['apartment'] }, page: (l) => l.propertyType === null || ['APARTMENT', 'CONDOMINIUM', 'SERVICED_APARTMENT', 'LOFT'].includes(l.propertyType) },
+    { name: 'propertyGroups', query: { propertyGroups: ['apartment'] }, page: (l) => l.propertyType === null || ['apartment', 'condominium', 'serviced_apartment', 'loft'].includes(l.propertyType) },
   ];
   for (const filter of small ? FILTERS.slice(0, 2) : FILTERS) {
     const query: SearchQuery = { area: { bbox: filterBox }, nightlyPrice: FILTER_BAND, ...filter.query };

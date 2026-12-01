@@ -29,11 +29,11 @@ describe('listing text', () => {
 
 describe('helpers', () => {
   it('maps property types to search groups', () => {
-    expect(propertyGroup('HOUSE')).toBe('house');
-    expect(propertyGroup('PRIVATE_SUITE')).toBe('guesthouse');
-    expect(propertyGroup('CONDOMINIUM')).toBe('apartment');
-    expect(propertyGroup('HOTEL')).toBe('hotel');
-    expect(propertyGroup('DOME')).toBeNull();
+    expect(propertyGroup('house')).toBe('house');
+    expect(propertyGroup('private_suite')).toBe('guesthouse');
+    expect(propertyGroup('condominium')).toBe('apartment');
+    expect(propertyGroup('hotel')).toBe('hotel');
+    expect(propertyGroup('dome')).toBeNull();
   });
   it('builds listing URLs', () => expect(listingUrl('1602507228357075578')).toBe('https://www.airbnb.com/rooms/1602507228357075578'));
   it('round-trips 19-digit node ids without precision loss', () => {

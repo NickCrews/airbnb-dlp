@@ -9,14 +9,22 @@ import type { Call } from '../call.ts';
 import { AirbnbError } from '../errors.ts';
 import { MarkerMissingError, ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, asString, distinct, isNumber, isRecord, isString, objects, only } from '../json.ts';
-import type { Host, Listing, ListingId, RoomType } from '../types.ts';
+import { PROPERTY_TYPES } from '../reference.ts';
+import type { Host, Listing, ListingId, PropertyType, RoomType } from '../types.ts';
 
-export const ROOM_TYPES: Record<string, RoomType> = {
+/** Airbnb's roomType text, as the listing page shows it, for each RoomType. */
+export const ROOM_TYPE_TEXT: Record<string, RoomType> = {
   'Entire home/apt': 'entire_home',
   'Private room': 'private_room',
   'Shared room': 'shared_room',
   'Hotel room': 'hotel_room',
 };
+
+/** Airbnb's propertyType enum value, such as `TINY_HOUSE`, as a PropertyType; null for one the library does not know. */
+function toPropertyType(text: string): PropertyType | null {
+  const value = text.toLowerCase();
+  return (PROPERTY_TYPES as readonly string[]).includes(value) ? (value as PropertyType) : null;
+}
 
 /** True when the page state says the listing does not exist or is hidden. */
 export function isMissingListing(state: unknown): boolean {
@@ -225,7 +233,8 @@ export function parseListing(id: ListingId, response: unknown): Listing {
   const exact = location?.exact ?? null;
 
   const roomTypes = distinct(json, 'roomType', isString);
-  const roomTypeText = roomTypes.length === 1 ? roomTypes[0]! : (roomTypes.find((t) => t in ROOM_TYPES) ?? null);
+  const roomTypeText = roomTypes.length === 1 ? roomTypes[0]! : (roomTypes.find((t) => t in ROOM_TYPE_TEXT) ?? null);
+  const propertyTypeText = only(json, 'propertyType', (v): v is string => typeof v === 'string' && /^[A-Z][A-Z_]*$/.test(v));
   const guestCapacity = only(json, 'personCapacity', isNumber);
   const bedCount = only(json, 'bedCount', isNumber);
 
@@ -246,9 +255,10 @@ export function parseListing(id: ListingId, response: unknown): Listing {
     id,
     location: { lat, lng, exact, verified: location?.verified ?? null, subtitle: location?.subtitle ?? null },
     address: location?.address ?? null,
-    roomType: roomTypeText ? (ROOM_TYPES[roomTypeText] ?? null) : null,
+    roomType: roomTypeText ? (ROOM_TYPE_TEXT[roomTypeText] ?? null) : null,
     roomTypeText,
-    propertyType: only(json, 'propertyType', (v): v is string => typeof v === 'string' && /^[A-Z][A-Z_]*$/.test(v)),
+    propertyType: propertyTypeText === null ? null : toPropertyType(propertyTypeText),
+    propertyTypeText,
     guestCapacity,
     beds,
     bedrooms,

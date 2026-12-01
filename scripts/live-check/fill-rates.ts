@@ -7,7 +7,7 @@ export const MIN_SAMPLE = 5;
 const share = (items: Listing[], has: (l: Listing) => boolean) =>
   items.length < MIN_SAMPLE ? NaN : items.filter(has).length / items.length;
 
-export const OUTDOOR_TYPES = new Set(['CAMPSITE', 'TENT', 'RV']);
+export const OUTDOOR_TYPES = new Set(['campsite', 'tent', 'rv']);
 
 const FIELDS: Record<string, (l: Listing) => boolean> = {
   location: (l) => l.location !== null,

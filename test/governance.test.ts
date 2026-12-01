@@ -118,7 +118,7 @@ describe('registration', () => {
   const { thresholds } = loadContract();
   const { area } = thresholds.registration;
   const home = (id: string, registration: string | null) =>
-    ({ id, roomType: 'entire_home', propertyType: 'HOUSE', registration, photoUrls: [] }) as unknown as Listing;
+    ({ id, roomType: 'entire_home', propertyType: 'house', registration, photoUrls: [] }) as unknown as Listing;
   const hotel = (id: string, roomType: string, propertyType: string) =>
     ({ id, roomType, propertyType, registration: null, photoUrls: [] }) as unknown as Listing;
   const homes = (shown: number, missing: number) => [
@@ -134,7 +134,7 @@ describe('registration', () => {
     expect(failures[0]!.message).toContain('1 of 8');
   });
   it('leaves hotel rooms out', () => {
-    const listings = [...homes(5, 0), hotel('h1', 'private_room', 'HOTEL'), hotel('h2', 'hotel_room', 'BOUTIQUE_HOTEL'), hotel('h3', 'hotel_room', 'HOTEL'), hotel('h4', 'hotel_room', 'HOTEL'), hotel('h5', 'hotel_room', 'HOTEL'), hotel('h6', 'hotel_room', 'HOTEL')];
+    const listings = [...homes(5, 0), hotel('h1', 'private_room', 'hotel'), hotel('h2', 'hotel_room', 'boutique_hotel'), hotel('h3', 'hotel_room', 'hotel'), hotel('h4', 'hotel_room', 'hotel'), hotel('h5', 'hotel_room', 'hotel'), hotel('h6', 'hotel_room', 'hotel')];
     expect(checkRegistration(listings, thresholds)).toEqual([]);
   });
   it('says nothing about too few listings', () => {
@@ -150,7 +150,8 @@ describe('closed sets', () => {
     address: null,
     roomType: 'entire_home',
     roomTypeText: 'Entire home/apt',
-    propertyType: null,
+    propertyType: 'house',
+    propertyTypeText: 'HOUSE',
     guestCapacity: null,
     beds: null,
     bedrooms: { count: 2, text: '2 bedrooms' },
@@ -163,7 +164,7 @@ describe('closed sets', () => {
   it('passes recognised and missing values', () => {
     const listings = [
       listing({}),
-      listing({ roomType: null, roomTypeText: null, bedrooms: null, bathrooms: null }),
+      listing({ roomType: null, roomTypeText: null, propertyType: null, propertyTypeText: null, bedrooms: null, bathrooms: null }),
       listing({ bathrooms: { count: null, access: 'shared', text: 'Shared bathroom' } }),
     ];
     expect(checkClosedSets(listings, thresholds)).toEqual([]);
@@ -172,12 +173,13 @@ describe('closed sets', () => {
     const listings = [
       listing({ roomType: null, roomTypeText: 'Cave' }),
       listing({ roomType: null, roomTypeText: 'Cave' }),
+      listing({ propertyType: null, propertyTypeText: 'TREEHOUSE' }),
       listing({ bathrooms: { count: null, access: null, text: '1 ensuite bath' } }),
       listing({ bedrooms: { count: null, text: 'Loft' } }),
     ];
     const failures = checkClosedSets(listings, thresholds);
-    expect(failures.map((f) => f.check)).toEqual(['values.roomType', 'values.bedrooms', 'values.bathrooms']);
-    expect(failures[0]!.message).toContain('2 of 4');
+    expect(failures.map((f) => f.check)).toEqual(['values.roomType', 'values.propertyType', 'values.bedrooms', 'values.bathrooms']);
+    expect(failures[0]!.message).toContain('2 of 5');
     expect(failures[0]!.message).not.toContain('Cave');
     expect(failures[0]!.detail).toBe('"Cave" x2');
   });
