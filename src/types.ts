@@ -5,6 +5,8 @@ import type { AirbnbError, ErrorCategory } from './errors.ts';
  * A string rather than a bigint, so results survive JSON.stringify.
  */
 export type ListingId = string;
+/** A user's account id, as in airbnb.com/users/show/<id>. A decimal string, like ListingId. */
+export type UserId = string;
 /** 'YYYY-MM-DD', a date at the listing's location. */
 export type IsoDate = string;
 export interface LatLng {
@@ -122,7 +124,7 @@ export type TraceEvent =
   | { type: 'pace'; at: number; requestsPerSecond: number; reason: 'rate-limited'; pauseMs: number };
 
 /** The client method a call came from. */
-export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'reviews';
+export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'reviews' | 'hosts';
 
 export interface Client {
   search(queries: Inputs<SearchQuery>, options?: CallOptions): Batch<SearchQuery, SearchHit>;
@@ -130,6 +132,8 @@ export interface Client {
   calendars(ids: Inputs<ListingId>, options?: CalendarOptions): Batch<ListingId, Result<ListingId, Calendar>>;
   priceQuotes(stays: Inputs<Stay>, options?: CallOptions): Batch<Stay, Result<Stay, PriceQuote>>;
   reviews(ids: Inputs<ListingId>, options?: ReviewsOptions): Batch<ListingId, Result<ListingId, Reviews>>;
+  /** Host ids, such as Listing.host.id. A user that does not exist or is deactivated is a NotFound error. */
+  hosts(ids: Inputs<UserId>, options?: CallOptions): Batch<UserId, Result<UserId, HostProfile>>;
 }
 
 /** Inputs may be a stream, so one call's items can feed the next call. */
@@ -279,17 +283,77 @@ export interface Listing {
   /** The "Registration Details" text as the host entered it, unparsed. Formats vary by city; some read "Exempt". */
   registration: string | null;
   host: Host | null;
+  /** The listing's co-hosts, in Airbnb's order. Airbnb gives no account id for them. */
+  cohosts: Cohost[];
   /** In the host's order; the first is the cover photo. */
   photoUrls: string[];
 }
 
+/** The host card on a listing page. */
 export interface Host {
-  /** Account id: airbnb.com/users/show/<id>. */
-  id: string;
+  /** Account id: airbnb.com/users/show/<id>. Input to hosts(). */
+  id: UserId;
   /** A first name or a business name. */
   name: string | null;
   about: string | null;
   timeAsHost: { years: number; months: number } | null;
+  superhost: boolean | null;
+  /** Airbnb's identity-verified badge. */
+  verified: boolean | null;
+  /** The average over every listing the host has, and how many ratings it averages. */
+  rating: { average: number; count: number } | null;
+  /** Parsed from "Response rate: 100%" as 1; null when the card has no response rate. */
+  responseRate: number | null;
+  /** As shown, e.g. "Responds within an hour". */
+  responseTime: string | null;
+  /** The card's lines as shown, e.g. "My work: Nurse", "Speaks English and Polish". */
+  highlights: string[];
+  photoUrl: string | null;
+}
+
+export interface Cohost {
+  /** A first name. */
+  name: string | null;
+  superhost: boolean | null;
+}
+
+// ---------------------------------------------------------------- hosts
+
+/** A user's public profile, from airbnb.com/users/show/<id>. */
+export interface HostProfile {
+  id: UserId;
+  /** A first name or a business name. */
+  name: string | null;
+  about: string | null;
+  /** Where the user lives, as entered, e.g. "Anchorage, AK". */
+  location: string | null;
+  superhost: boolean | null;
+  /** What Airbnb has verified, as shown, e.g. ["Identity", "Email address", "Phone number"]. */
+  verifications: string[];
+  /** Null for a user who has never hosted. */
+  timeAsHost: { years: number; months: number } | null;
+  /** Time since the account was created. */
+  timeOnAirbnb: { years: number; months: number } | null;
+  /** Reviews guests wrote about the user's stays. */
+  reviewsFromGuests: number | null;
+  /** Reviews hosts wrote about the user as a guest. */
+  reviewsFromHosts: number | null;
+  photoUrl: string | null;
+  /** Airbnb's count of the user's stay listings. */
+  listingCount: number | null;
+  /** Every stay listing the profile shows, in Airbnb's order. Experiences and services are not included. */
+  listings: HostListing[];
+}
+
+export interface HostListing {
+  id: ListingId;
+  name: string | null;
+  /** Null when Airbnb sends a room type the library does not know. */
+  roomType: RoomType | null;
+  rating: number | null;
+  reviewCount: number | null;
+  /** The cover photo. */
+  photoUrl: string | null;
 }
 
 // ---------------------------------------------------------------- calendar, quote, reviews

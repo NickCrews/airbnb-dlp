@@ -3,7 +3,7 @@
  *
  * Each product keeps one fixture per reference area, holding the complete
  * exchanges of a small call. Re-recording replaces the file. Products:
- * search, listings, calendars, priceQuotes, reviews (default: all).
+ * search, listings, calendars, priceQuotes, reviews, hosts (default: all).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -13,7 +13,9 @@ import { impitTransport } from '../src/transport/impit.ts';
 import { RECORD_OPTIONS, type Fixture, type Product } from '../test/fixture-suite.ts';
 import type { Calendar, SearchQuery, Stay } from '../src/types.ts';
 
-const PRODUCTS: Product[] = ['search', 'listings', 'calendars', 'priceQuotes', 'reviews'];
+const PRODUCTS: Product[] = ['search', 'listings', 'calendars', 'priceQuotes', 'reviews', 'hosts'];
+/** A user id that does not exist, for the missing-host fixture. */
+const MISSING_USER = '999999999999';
 const root = new URL('..', import.meta.url);
 const areas = JSON.parse(readFileSync(new URL('contract/reference-areas.json', root), 'utf8')).areas as {
   id: string;
@@ -90,9 +92,17 @@ for (const product of wanted) {
       if (area === 'missing') stays.push({ id: '1', checkIn: '2030-01-10', checkOut: '2030-01-12' });
       inputs = stays;
       outcome = (await client.priceQuotes(stays).all()).outcome;
-    } else {
+    } else if (product === 'reviews') {
       inputs = areaIds;
       outcome = (await client.reviews(areaIds, RECORD_OPTIONS.reviews).all()).outcome;
+    } else {
+      // The hosts of the area's listings, read with a client that is not recorded.
+      const hostIds =
+        area === 'missing'
+          ? [MISSING_USER]
+          : [...new Set((await createClient().listings(areaIds).all()).items.flatMap((r) => (r.ok && r.value.host ? [r.value.host.id] : [])))];
+      inputs = hostIds;
+      outcome = (await client.hosts(hostIds).all()).outcome;
     }
     if (outcome.error) {
       console.error(`${product} ${area}: call ended early: ${outcome.error.category}: ${outcome.error.message}`);

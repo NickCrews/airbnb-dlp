@@ -157,6 +157,7 @@ describe('closed sets', () => {
     bathrooms: { count: 1, access: 'private', text: '1 bath' },
     registration: null,
     host: null,
+    cohosts: [],
     photoUrls: [],
     ...over,
   });

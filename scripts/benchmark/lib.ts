@@ -225,7 +225,7 @@ export function mergedSummary(r: MergedResult): string {
     [['candidate', m.candidate] as const, ['base', m.base] as const].flatMap(([arm, a]) => (a ? a.problems.map((p) => `- ${m.label} ${arm}: ${p}`) : [])),
   );
   if (problems.length > 0) lines.push('### Problems', '', ...problems, '');
-  const products = (['search', 'listings', 'calendars', 'priceQuotes', 'reviews'] as Product[]).flatMap((p) => {
+  const products = (['search', 'listings', 'calendars', 'priceQuotes', 'reviews', 'hosts'] as Product[]).flatMap((p) => {
     const c = r.machines.map((m) => m.candidate.products[p]).filter(Boolean) as ProductMetrics[];
     if (c.length === 0) return [];
     const b = r.machines.map((m) => m.base?.products[p]).filter(Boolean) as ProductMetrics[];

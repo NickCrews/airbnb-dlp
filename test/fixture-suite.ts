@@ -8,7 +8,7 @@ import type { Recording } from '../src/testing/index.ts';
 import { replayTransport } from '../src/testing/index.ts';
 import type { Clock, Outcome } from '../src/types.ts';
 
-export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'reviews';
+export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'reviews' | 'hosts';
 
 export interface Fixture {
   product: Product;
@@ -72,7 +72,9 @@ export async function replayFixture(fixture: Fixture): Promise<{ outcome: Outcom
           ? client.calendars(inputs, RECORD_OPTIONS.calendars)
           : fixture.product === 'priceQuotes'
             ? client.priceQuotes(inputs)
-            : client.reviews(inputs, RECORD_OPTIONS.reviews);
+            : fixture.product === 'reviews'
+              ? client.reviews(inputs, RECORD_OPTIONS.reviews)
+              : client.hosts(inputs);
   const { items, outcome } = await (batch as { all(): Promise<{ items: unknown[]; outcome: Outcome<unknown> }> }).all();
   const label = `${fixture.product}/${fixture.area}`;
   if (outcome.error) problems.push(`${label}: call ended with ${outcome.error.category}: ${outcome.error.message}`);
