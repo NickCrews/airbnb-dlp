@@ -12,7 +12,7 @@ on:
         type: string
         default: ''
       sustained:
-        description: Also run the sustained-load stage, about 1,100 more requests
+        description: Also run the slow tests, the sustained load, about 1,100 more requests
         type: boolean
         default: false
   # Every pull request runs it, because `live-check (node)` is a required check on main.
@@ -48,7 +48,7 @@ jobs:
       - if: matrix.runtime == 'deno'
         uses: denoland/setup-deno@v2
         with: { deno-version: 2.9.x }
-      - name: Fetch earlier reports for baselines
+      - name: Fetch earlier runs' fill rates for baselines
         if: matrix.runtime == 'node'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,30 +60,34 @@ jobs:
             gh run download "$id" -n live-check-report-node -D ".live-check/history/$id" 2>/dev/null || true
           done
       - name: Run
-        id: run
         env:
-          SIZE: ${{ (github.event_name == 'pull_request' || matrix.runtime != 'node') && '--small' || '' }}
           EVENT: ${{ github.event_name }}
           SUSTAINED_INPUT: ${{ inputs.sustained }}
+          LIVE_HISTORY: .live-check/history
         run: |
-          # The sustained-load stage runs on node once a day, on the 08:17 run, or when asked for.
-          SUSTAINED=''
-          if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then SUSTAINED=--sustained; fi
-          if [ "$SUSTAINED_INPUT" = true ]; then SUSTAINED=--sustained; fi
+          # The slow tests, the sustained load, run on node once a day, on the 08:17 run, or when asked for.
+          TAGS='network and not slow'
+          if [ "${{ matrix.runtime }}" = node ]; then
+            if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then TAGS=network; fi
+            if [ "$SUSTAINED_INPUT" = true ]; then TAGS=network; fi
+          fi
+          ARGS=(run --tags-filter="$TAGS" --reporter=default --reporter=json)
           case "${{ matrix.runtime }}" in
-            node) node scripts/live-check/run.ts $SIZE $SUSTAINED --history .live-check/history --out .live-check/out ;;
-            bun)  bun scripts/live-check/run.ts $SIZE --out .live-check/out ;;
-            deno) deno run -A scripts/live-check/run.ts $SIZE --out .live-check/out ;;
+            node) node node_modules/vitest/vitest.mjs "${ARGS[@]}" ;;
+            bun)  bun --bun node_modules/vitest/vitest.mjs "${ARGS[@]}" ;;
+            # Deno does not resolve pnpm's node_modules layout for vitest, so it fetches the same version itself.
+            deno) deno run -A npm:vitest@5.1.2 "${ARGS[@]}" ;;
           esac
-      - name: Upload report
+      - name: Upload output
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: live-check-report-${{ matrix.runtime }}
-          # log.txt goes with the report so the filed issue can quote it.
+          # Everything but the recorded exchanges: results.json, log.txt, which
+          # the filed issue quotes, fill-rates.json and notices/.
           path: |
-            .live-check/out/report.json
-            .live-check/out/log.txt
+            .live-check/out/
+            !.live-check/out/recordings.json.gz
           retention-days: 15
           if-no-files-found: ignore
       - name: Upload recorded exchanges
@@ -109,7 +113,7 @@ jobs:
       - if: inputs.file_from_run == ''
         uses: actions/download-artifact@v5
         with: { pattern: live-check-report-*, path: .live-check/now }
-      - name: Download the earlier run's reports
+      - name: Download the earlier run's output
         if: inputs.file_from_run != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -132,6 +136,6 @@ jobs:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           LIVE_CHECK_RUN_ID: ${{ inputs.file_from_run || github.run_id }}
         run: |
-          for report in .live-check/now/*/report.json; do
-            node scripts/live-check/file-issues.ts "$report"
+          for dir in .live-check/now/*/; do
+            node scripts/live-check/file-issues.ts "$dir"
           done
