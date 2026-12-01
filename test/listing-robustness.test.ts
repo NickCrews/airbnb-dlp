@@ -23,6 +23,8 @@ describe('listing parser', () => {
     expect(baseline.location).not.toBeNull();
     expect(baseline.roomType).not.toBeNull();
     expect(baseline.roomTypeText).not.toBeNull();
+    expect(baseline.propertyType).not.toBeNull();
+    expect(baseline.propertyTypeText).not.toBeNull();
     expect(baseline.guestCapacity).not.toBeNull();
     expect(baseline.host?.timeAsHost).not.toBeNull();
     expect(baseline.photoUrls.length).toBeGreaterThan(0);
@@ -32,6 +34,13 @@ describe('listing parser', () => {
     const changed = parse(body.replaceAll(`"roomType":${JSON.stringify(baseline.roomTypeText)}`, '"roomType":"Treehouse room"'));
     expect(changed.roomType).toBeNull();
     expect(changed.roomTypeText).toBe('Treehouse room');
+  });
+
+  it('lowercases a property type it knows and keeps one it does not as text', () => {
+    expect(baseline.propertyType).toBe(baseline.propertyTypeText!.toLowerCase());
+    const changed = parse(body.replaceAll(`"propertyType":${JSON.stringify(baseline.propertyTypeText)}`, '"propertyType":"TREEHOUSE"'));
+    expect(changed.propertyType).toBeNull();
+    expect(changed.propertyTypeText).toBe('TREEHOUSE');
   });
 
   it('reads the location subtitle and verified flag', () => {

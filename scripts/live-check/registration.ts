@@ -9,7 +9,7 @@ import type { Failure, Thresholds } from './contract.ts';
 import { MIN_SAMPLE } from './fill-rates.ts';
 
 /** A hotel room has no short-term-rental registration. */
-export const isHotelRoom = (l: Listing) => l.roomType === 'hotel_room' || l.propertyType === 'HOTEL';
+export const isHotelRoom = (l: Listing) => l.roomType === 'hotel_room' || l.propertyType === 'hotel';
 
 /** `listings` are the listings sampled in `t.registration.area`. */
 export function checkRegistration(listings: Listing[], t: Thresholds): Failure[] {

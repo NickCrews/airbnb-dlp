@@ -1,5 +1,45 @@
 import type { ListingId, PropertyGroup, PropertyType } from './types.ts';
 
+/** Every RoomType: how much of a place the guest books. */
+export const ROOM_TYPES = ['entire_home', 'private_room', 'shared_room', 'hotel_room'] as const;
+
+/**
+ * Every PropertyType: the values of Airbnb's propertyType enum the library
+ * knows, lowercased. Airbnb's enum has more; a listing with one of those has a
+ * null propertyType and the value in propertyTypeText.
+ */
+export const PROPERTY_TYPES = [
+  'apartment',
+  'bnb',
+  'boutique_hotel',
+  'bungalow',
+  'cabin',
+  'campsite',
+  'chalet',
+  'condominium',
+  'cottage',
+  'dome',
+  'earthhouse',
+  'farmstay',
+  'guesthouse',
+  'hostel',
+  'hotel',
+  'house',
+  'loft',
+  'nature_eco_lodge',
+  'other',
+  'private_suite',
+  'rv',
+  'serviced_apartment',
+  'shipping_container',
+  'tent',
+  'tiny_house',
+  'townhouse',
+  'vacation_home',
+  'villa',
+  'yurt',
+] as const;
+
 /** Airbnb's numeric amenity ids, as its search filter panel uses them. */
 export const AMENITIES: Record<string, number> = {
   wifi: 4,
@@ -48,18 +88,18 @@ export const PROPERTY_GROUP_IDS: Record<PropertyGroup, number> = {
   hotel: 4,
 };
 
-const GROUPS: Record<string, PropertyGroup> = {
-  HOUSE: 'house',
-  GUESTHOUSE: 'guesthouse',
-  PRIVATE_SUITE: 'guesthouse',
-  APARTMENT: 'apartment',
-  CONDOMINIUM: 'apartment',
-  HOTEL: 'hotel',
+const GROUPS: Partial<Record<PropertyType, PropertyGroup>> = {
+  house: 'house',
+  guesthouse: 'guesthouse',
+  private_suite: 'guesthouse',
+  apartment: 'apartment',
+  condominium: 'apartment',
+  hotel: 'hotel',
 };
 
 /**
- * HOUSE is 'house'; GUESTHOUSE and PRIVATE_SUITE are 'guesthouse'; APARTMENT and CONDOMINIUM are
- * 'apartment'; HOTEL is 'hotel'. Types in no group, such as DOME, return null.
+ * house is 'house'; guesthouse and private_suite are 'guesthouse'; apartment and condominium are
+ * 'apartment'; hotel is 'hotel'. Types in no group, such as dome, return null.
  */
 export function propertyGroup(type: PropertyType): PropertyGroup | null {
   return GROUPS[type] ?? null;

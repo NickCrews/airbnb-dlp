@@ -1,4 +1,5 @@
 import type { AirbnbError, ErrorCategory } from './errors.ts';
+import type { PROPERTY_TYPES, ROOM_TYPES } from './reference.ts';
 
 /**
  * A decimal string: newer ids have 19 digits, beyond a JS number's precision.
@@ -206,13 +207,10 @@ export interface BBox {
   east: number;
 }
 
-export type RoomType = 'entire_home' | 'private_room' | 'shared_room' | 'hotel_room';
-/**
- * The listing page's propertyType enum: 'HOUSE' | 'CONDOMINIUM' | 'APARTMENT' | 'HOTEL' | 'BNB' | 'CABIN'
- * | 'TOWNHOUSE' | 'GUESTHOUSE' | 'PRIVATE_SUITE' | 'DOME' | 'TINY_HOUSE' | 'EARTHHOUSE' | 'FARMSTAY'
- * | 'SHIPPING_CONTAINER' | ...
- */
-export type PropertyType = string;
+/** How much of a place the guest books. See ROOM_TYPES. */
+export type RoomType = (typeof ROOM_TYPES)[number];
+/** What the listing is in: Airbnb's propertyType enum, lowercased. See PROPERTY_TYPES. */
+export type PropertyType = (typeof PROPERTY_TYPES)[number];
 /** Search filters property types in only four groups. */
 export type PropertyGroup = 'house' | 'guesthouse' | 'apartment' | 'hotel';
 /** Library names for Airbnb's numeric amenity ids, e.g. 'wifi' (4), 'kitchen' (8), 'hot_tub' (25). See AMENITIES. */
@@ -260,8 +258,10 @@ export interface Listing {
   roomType: RoomType | null;
   /** Airbnb's roomType value as sent, e.g. "Entire home/apt"; null when Airbnb sends none. */
   roomTypeText: string | null;
-  /** Airbnb's propertyType enum value, e.g. 'HOUSE', 'TENT', 'HOSTEL'. */
+  /** From Airbnb's propertyType value; null if Airbnb sends none, or one the library does not know. */
   propertyType: PropertyType | null;
+  /** Airbnb's propertyType value as sent, e.g. "TINY_HOUSE"; null when Airbnb sends none. */
+  propertyTypeText: string | null;
   guestCapacity: number | null;
   /** Airbnb's bed count, as it reports it: a bunk bed counts as 2, and 0 can mean the host entered none. */
   beds: number | null;

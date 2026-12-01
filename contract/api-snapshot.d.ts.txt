@@ -11,10 +11,11 @@ export type * from './types.js';
 export { AirbnbError, BlockedError } from './errors.js';
 export type { ErrorCategory } from './errors.js';
 export { bookableStays } from './stays.js';
-export { listingUrl, propertyGroup, AMENITIES } from './reference.js';
+export { listingUrl, propertyGroup, AMENITIES, PROPERTY_TYPES, ROOM_TYPES } from './reference.js';
 
 // ---- types
 import type { AirbnbError, ErrorCategory } from './errors.js';
+import type { PROPERTY_TYPES, ROOM_TYPES } from './reference.js';
 /**
  * A decimal string: newer ids have 19 digits, beyond a JS number's precision.
  * A string rather than a bigint, so results survive JSON.stringify.
@@ -249,13 +250,10 @@ export interface BBox {
     north: number;
     east: number;
 }
-export type RoomType = 'entire_home' | 'private_room' | 'shared_room' | 'hotel_room';
-/**
- * The listing page's propertyType enum: 'HOUSE' | 'CONDOMINIUM' | 'APARTMENT' | 'HOTEL' | 'BNB' | 'CABIN'
- * | 'TOWNHOUSE' | 'GUESTHOUSE' | 'PRIVATE_SUITE' | 'DOME' | 'TINY_HOUSE' | 'EARTHHOUSE' | 'FARMSTAY'
- * | 'SHIPPING_CONTAINER' | ...
- */
-export type PropertyType = string;
+/** How much of a place the guest books. See ROOM_TYPES. */
+export type RoomType = (typeof ROOM_TYPES)[number];
+/** What the listing is in: Airbnb's propertyType enum, lowercased. See PROPERTY_TYPES. */
+export type PropertyType = (typeof PROPERTY_TYPES)[number];
 /** Search filters property types in only four groups. */
 export type PropertyGroup = 'house' | 'guesthouse' | 'apartment' | 'hotel';
 /** Library names for Airbnb's numeric amenity ids, e.g. 'wifi' (4), 'kitchen' (8), 'hot_tub' (25). See AMENITIES. */
@@ -302,8 +300,10 @@ export interface Listing {
     roomType: RoomType | null;
     /** Airbnb's roomType value as sent, e.g. "Entire home/apt"; null when Airbnb sends none. */
     roomTypeText: string | null;
-    /** Airbnb's propertyType enum value, e.g. 'HOUSE', 'TENT', 'HOSTEL'. */
+    /** From Airbnb's propertyType value; null if Airbnb sends none, or one the library does not know. */
     propertyType: PropertyType | null;
+    /** Airbnb's propertyType value as sent, e.g. "TINY_HOUSE"; null when Airbnb sends none. */
+    propertyTypeText: string | null;
     guestCapacity: number | null;
     /** Airbnb's bed count, as it reports it: a bunk bed counts as 2, and 0 can mean the host entered none. */
     beds: number | null;
@@ -432,13 +432,21 @@ export declare function bookableStays(calendar: Calendar, from: IsoDate): Iterab
 
 // ---- reference
 import type { ListingId, PropertyGroup, PropertyType } from './types.js';
+/** Every RoomType: how much of a place the guest books. */
+export declare const ROOM_TYPES: readonly ["entire_home", "private_room", "shared_room", "hotel_room"];
+/**
+ * Every PropertyType: the values of Airbnb's propertyType enum the library
+ * knows, lowercased. Airbnb's enum has more; a listing with one of those has a
+ * null propertyType and the value in propertyTypeText.
+ */
+export declare const PROPERTY_TYPES: readonly ["apartment", "bnb", "boutique_hotel", "bungalow", "cabin", "campsite", "chalet", "condominium", "cottage", "dome", "earthhouse", "farmstay", "guesthouse", "hostel", "hotel", "house", "loft", "nature_eco_lodge", "other", "private_suite", "rv", "serviced_apartment", "shipping_container", "tent", "tiny_house", "townhouse", "vacation_home", "villa", "yurt"];
 /** Airbnb's numeric amenity ids, as its search filter panel uses them. */
 export declare const AMENITIES: Record<string, number>;
 /** Search's l2 property type ids. */
 export declare const PROPERTY_GROUP_IDS: Record<PropertyGroup, number>;
 /**
- * HOUSE is 'house'; GUESTHOUSE and PRIVATE_SUITE are 'guesthouse'; APARTMENT and CONDOMINIUM are
- * 'apartment'; HOTEL is 'hotel'. Types in no group, such as DOME, return null.
+ * house is 'house'; guesthouse and private_suite are 'guesthouse'; apartment and condominium are
+ * 'apartment'; hotel is 'hotel'. Types in no group, such as dome, return null.
  */
 export declare function propertyGroup(type: PropertyType): PropertyGroup | null;
 export declare function listingUrl(id: ListingId): string;

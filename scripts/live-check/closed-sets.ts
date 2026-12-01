@@ -1,5 +1,5 @@
 /**
- * Fields the library maps from Airbnb's text onto a closed set. A value Airbnb
+ * Fields the library maps from Airbnb's values onto a closed set. A value Airbnb
  * sends that the mapping does not recognise becomes null, which a consumer
  * cannot tell from a missing value. Each field with such values is a notice,
  * not a failure: a new wording of a known value is a parser fix, but a new
@@ -10,9 +10,10 @@
 import type { Listing } from '../../src/types.ts';
 import type { Failure, Thresholds } from './contract.ts';
 
-/** For each field, Airbnb's text when the listing has one the mapping left unrecognised. */
+/** For each field, Airbnb's value when the listing has one the mapping left unrecognised. */
 const CLOSED_SETS: Record<string, (l: Listing) => string | null> = {
   roomType: (l) => (l.roomTypeText !== null && l.roomType === null ? l.roomTypeText : null),
+  propertyType: (l) => (l.propertyTypeText !== null && l.propertyType === null ? l.propertyTypeText : null),
   bedrooms: (l) => (l.bedrooms !== null && l.bedrooms.count === null ? l.bedrooms.text : null),
   bathrooms: (l) => (l.bathrooms !== null && l.bathrooms.count === null && l.bathrooms.access === null ? l.bathrooms.text : null),
 };
