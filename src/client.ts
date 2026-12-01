@@ -3,6 +3,7 @@ import { startBatch, startResultBatch } from './call.ts';
 import { DEFAULT_BUCKET_CAPACITY, DEFAULT_BUCKET_REFILL_PER_SECOND, DEFAULT_CONCURRENCY, Scheduler } from './scheduler.ts';
 import { systemClock, systemRandom } from './defaults.ts';
 import { DEFAULT_MONTHS, fetchCalendar } from './products/calendar.ts';
+import { fetchHost } from './products/hosts.ts';
 import { fetchListing } from './products/listing.ts';
 import { fetchPriceQuote } from './products/priceQuote.ts';
 import { fetchReviews } from './products/reviews.ts';
@@ -65,6 +66,7 @@ export function makeCreateClient(defaultTransport: (() => Transport) | null) {
       priceQuotes: (stays, opts = {}) => startResultBatch(ctx, 'priceQuotes', opts, stays, fetchPriceQuote),
       reviews: (ids, opts = {}) =>
         startResultBatch(ctx, 'reviews', opts, ids, (call, id) => fetchReviews(call, id, opts.limit ?? 'all')),
+      hosts: (ids, opts = {}) => startResultBatch(ctx, 'hosts', opts, ids, fetchHost),
     };
   };
 }

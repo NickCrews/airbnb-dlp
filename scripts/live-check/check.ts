@@ -7,7 +7,7 @@
 import type { AirbnbError, ErrorCategory } from '../../src/errors.ts';
 import { header, isChallenge } from '../../src/classify.ts';
 import { recordingTransport, type Recording } from '../../src/testing/index.ts';
-import type { BBox, Calendar, Client, ClientOptions, Listing, Outcome, Result, SearchHit, SearchQuery, Stay, TraceEvent, Transport } from '../../src/types.ts';
+import type { BBox, Calendar, Client, ClientOptions, HostProfile, Listing, Outcome, Result, SearchHit, SearchQuery, Stay, TraceEvent, Transport } from '../../src/types.ts';
 import { inBox } from '../../src/products/search.ts';
 import { safeToday, addDays } from '../../src/dates.ts';
 import { type Area, type Failure, type Report, loadContract, sampleEvenly } from './contract.ts';
@@ -114,7 +114,7 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
 
   /**
    * Requests each stage may make. Together they stay within the run budget of
-   * 150, with the fully searched area taking the largest share. The API key
+   * 165, with the fully searched area taking the largest share. The API key
    * request is counted in the first stage.
    */
   const ALLOWANCE = {
@@ -127,6 +127,8 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     calendars: 8,
     priceQuotes: 8,
     reviews: 8,
+    // One profile page per host, and a page of listings per 50 beyond the 10 the profile page holds.
+    hosts: 12,
   };
 
   /** Runs one call within its allowance and the remaining budget; a block stops the whole run. */
@@ -327,6 +329,28 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
       if (!r.ok) continue;
       const future = r.value.reviews.filter((v) => Date.parse(v.createdAt) > now + 86_400_000);
       if (future.length > 0) fail('ResponseChanged', 'reviews.range', `listing ${r.value.id}: ${future.length} reviews dated in the future`);
+    }
+  }
+
+  // ---------------------------------------------------------------- hosts
+
+  // A library without hosts(), as the benchmark's base can be, skips this stage.
+  if ('hosts' in client) {
+    /** Each sampled listing's host, and the listing it was found from. */
+    const foundFrom = new Map<string, string>();
+    for (const r of listingResults) {
+      if (r.ok && r.value.host && twoPerArea.includes(r.value.id) && !foundFrom.has(r.value.host.id)) foundFrom.set(r.value.host.id, r.value.id);
+    }
+    const hosts = await run('hosts', ALLOWANCE.hosts, (maxRequests) => client.hosts([...foundFrom.keys()], { maxRequests }));
+    if (hosts) {
+      successShare('hosts', hosts.items, thresholds.fetchSuccessShare.hosts);
+      const fetched = hosts.items.flatMap((r) => (r.ok ? [r.value] : []));
+      const lists = (h: HostProfile) => h.listings.some((l) => l.id === foundFrom.get(h.id));
+      const mismatched = fetched.filter((h) => !lists(h) || h.listings.length !== h.listingCount);
+      if (fetched.length > 0 && 1 - mismatched.length / fetched.length < thresholds.hostListings) {
+        const detail = mismatched.map((h) => `host ${h.id}: ${h.listings.length} listings of ${h.listingCount}, ${lists(h) ? 'including' : 'without'} listing ${foundFrom.get(h.id)}`).join('; ');
+        fail('ResponseChanged', 'hosts.listings', `${mismatched.length} of ${fetched.length} host profiles miss the listing they were found from, or list a different number than their count`, detail);
+      }
     }
   }
 

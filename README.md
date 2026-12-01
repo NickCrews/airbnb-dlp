@@ -5,7 +5,7 @@
 ![Timestamp of last run of the live check](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.github.com%2Frepos%2FNickCrews%2Fairbnb-dlp%2Factions%2Fworkflows%2F432093677%2Fruns%3Fstatus%3Dcompleted%26per_page%3D1&query=%24.workflow_runs%5B0%5D.run_started_at&logo=github&label=last%20checked&link=https%3A%2F%2Fgithub.com%2FNickCrews%2Fairbnb-dlp%2Factions%2Fworkflows%2Flive-check.yml)
 [![Repair-loop drill](https://github.com/NickCrews/airbnb-dlp/actions/workflows/drill.yml/badge.svg)](https://github.com/NickCrews/airbnb-dlp/actions/workflows/drill.yml)
 
-Airbnb client in typescript: search results, listing details, availability calendars, price quotes and reviews.
+Airbnb client in typescript: search results, listing details, availability calendars, price quotes, reviews and host profiles.
 
 When Airbnb changes its site, a [scheduled live check](https://github.com/NickCrews/airbnb-dlp/actions/workflows/live-check.yml) catches it and triggers an agent to repair the library. The goal is to publish a new release to npm within a few hours after a breakage. Inspired by [yt-dlp](https://github.com/yt-dlp/yt-dlp), a piece of web infrastructure that somehow just keeps working even when YouTube keeps changing underneath it.
 
@@ -47,16 +47,19 @@ const { error, incomplete } = await search.outcome();
 | Method | Input | Each item |
 |---|---|---|
 | `search` | queries: an area (bounding box or place) plus filters | a `SearchHit`: the query and a listing card |
-| `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, photos |
+| `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, co-hosts, photos |
 | `calendars` | listing ids | nightly availability with check-in, check-out and night rules |
 | `priceQuotes` | stays | the total and its breakdown |
 | `reviews` | listing ids | review dates, newest first, and Airbnb's total |
+| `hosts` | host ids, such as `Listing.host.id` | the host's public profile and every stay listing it shows |
 
 Search is complete: each query splits itself by price and by area until no piece hits Airbnb's result cap. Without stay dates, Airbnb prices each listing for a one-week trip, and price filters apply to that price. A `place` is resolved by Airbnb to a map area, so results can include listings near the place but outside its boundary; pass a `bbox` for an exact area.
 
 Search has no room-type filter: Airbnb's own filter ignores some room types, and search cards do not say which a listing is. Filter on `Listing.roomType` from `listings()` instead.
 
-Listing ids are strings, since newer ids are beyond a JavaScript number's precision.
+Listing ids are strings, since newer ids are beyond a JavaScript number's precision. Host ids are strings too.
+
+A listing's host card (`Listing.host`) has the host's name, bio, superhost and verified badges, rating, response rate and time, and the card's highlights. To find a host's other listings, pass `host.id` to `hosts`: it reads the profile page, one request, and pages through the rest of the listings when the host has more than the 10 the page holds. Co-hosts have no account id on the listing page, so they cannot be passed to `hosts`.
 
 ### Helpers
 

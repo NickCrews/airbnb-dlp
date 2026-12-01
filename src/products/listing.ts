@@ -9,7 +9,7 @@ import type { Call } from '../call.ts';
 import { AirbnbError } from '../errors.ts';
 import { MarkerMissingError, ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, asString, distinct, isNumber, isRecord, isString, objects, only } from '../json.ts';
-import type { Host, Listing, ListingId, RoomType } from '../types.ts';
+import type { Cohost, Host, Listing, ListingId, RoomType } from '../types.ts';
 
 export const ROOM_TYPES: Record<string, RoomType> = {
   'Entire home/apt': 'entire_home',
@@ -151,9 +151,37 @@ function hostId(docs: unknown[]): string | null {
   return ids.size === 1 ? [...ids][0]! : null;
 }
 
+/** A user-written text: the original, else a translation. A plain string is itself. */
+export function ugcText(value: unknown): string | null {
+  if (typeof value === 'string') return asString(value);
+  const text = asRecord(value);
+  return (
+    asString(text['source']) ??
+    asString(text['localizedString']) ??
+    asString(text['localizedStringWithTranslationPreference']) ??
+    asString(text['text']) ??
+    (isRecord(text['content']) ? ugcText(text['content']) : null)
+  );
+}
+
+/** "Response rate: 100%" is 1. */
+export function parseResponseRate(text: string): number | null {
+  const m = /(\d+(?:\.\d+)?)\s*%/.exec(text);
+  return m ? Number(m[1]) / 100 : null;
+}
+
+/** A { years, months } object, or null. */
+export function duration(value: unknown): { years: number; months: number } | null {
+  const time = asRecord(value);
+  const years = asNumber(time['years']);
+  const months = asNumber(time['months']);
+  return years !== null && months !== null ? { years, months } : null;
+}
+
 /**
- * The host card: the one object with a timeAsHost key, beside the bio. A card
- * naming another account than the page's host is ignored.
+ * The host card: the one object with a timeAsHost key, beside the bio, the
+ * highlights and the response rate. A card naming another account than the
+ * page's host is ignored.
  */
 function host(docs: unknown[]): Host | null {
   const id = hostId(docs);
@@ -163,21 +191,41 @@ function host(docs: unknown[]): Host | null {
       if (!isRecord(card) || !Object.keys(card).some((k) => TIME_AS_HOST_KEY.test(k))) continue;
       const cardId = decodeNodeId(firstKey(card, /^user_?id$/i, isString), 'DemandUser');
       if (cardId !== id) continue;
-      const time = asRecord(firstKey(card, TIME_AS_HOST_KEY, isRecord));
-      const years = asNumber(time['years']);
-      const months = asNumber(time['months']);
-      const about = obj['about'];
+      const average = asNumber(card['ratingAverage']);
+      const count = asNumber(card['ratingCount']);
+      const responseRate = firstKey(obj, /^response_?rate/i, isString);
       return {
         id,
         name: asString(card['name']),
-        about: isRecord(about)
-          ? (asString(about['source']) ?? asString(about['localizedString']) ?? asString(about['localizedStringWithTranslationPreference']))
-          : null,
-        timeAsHost: years !== null && months !== null ? { years, months } : null,
+        about: ugcText(obj['about']),
+        timeAsHost: duration(firstKey(card, TIME_AS_HOST_KEY, isRecord)),
+        superhost: firstKey(card, /^is_?super_?host$/i, isBoolean),
+        verified: firstKey(card, VERIFIED_KEY, isBoolean),
+        rating: average !== null && count !== null && count > 0 ? { average, count } : null,
+        responseRate: responseRate ? parseResponseRate(responseRate) : null,
+        responseTime: firstKey(obj, /^response_?time/i, isString),
+        highlights: asArray(obj['highlights']).flatMap((h) => {
+          const text = ugcText(asRecord(h)['text']);
+          return text ? [text] : [];
+        }),
+        photoUrl: firstKey(card, /^profile_?picture_?url$/i, isString),
       };
     }
   }
-  return { id, name: null, about: null, timeAsHost: null };
+  return { id, name: null, about: null, timeAsHost: null, superhost: null, verified: null, rating: null, responseRate: null, responseTime: null, highlights: [], photoUrl: null };
+}
+
+/** The co-hosts: the list under a key like cohosts, of users with a first name. */
+function cohosts(docs: unknown[]): Cohost[] {
+  for (const obj of objects(docs)) {
+    const list = firstKey(obj, /^co_?hosts$/i, Array.isArray);
+    if (!list) continue;
+    return list.filter(isRecord).map((user) => ({
+      name: asString(user['displayFirstName']) ?? asString(user['firstName']) ?? asString(user['name']),
+      superhost: firstKey(user, /^is_?super_?host$/i, isBoolean),
+    }));
+  }
+  return [];
 }
 
 /** The longest media tour, in the host's order. Hero media is reordered for the header collage. */
@@ -255,6 +303,7 @@ export function parseListing(id: ListingId, response: unknown): Listing {
     bathrooms,
     registration: registration(json),
     host: host(json),
+    cohosts: cohosts(json),
     photoUrls: photos(json),
   };
 }

@@ -14,7 +14,9 @@ export interface Area {
 export interface Thresholds {
   requestBudget: number;
   sampleListingsPerArea: number;
-  fetchSuccessShare: { listings: number; calendars: number; priceQuotes: number; reviews: number };
+  fetchSuccessShare: { listings: number; calendars: number; priceQuotes: number; reviews: number; hosts: number };
+  /** The share of fetched hosts whose profile lists the sampled listing they were found from, and as many listings as its count. */
+  hostListings: number;
   baselineDays: number;
   baselineTolerance: number;
   starting: {
