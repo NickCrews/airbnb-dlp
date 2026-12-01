@@ -19,11 +19,12 @@ export interface Thresholds {
   baselineTolerance: number;
   starting: {
     listingFields: Record<string, number>;
-    bathroomsWhereHotelsDominate: number;
     bedroomsOfEntireHomes: number;
     exactLocationShare: { min: number; max: number };
     searchCardsWithPrice: number;
   };
+  /** An area where nearly every listing shows a registration, and the share of its sampled listings below which the check fails. */
+  registrationSentinel: { area: string; min: number };
   ranges: { nightlyPriceUsd: { min: number; max: number }; calendarMonths: number };
   coverage: { auditBoxes: number; maxMissShare: number };
   /** Sampled listings allowed per field whose Airbnb value the library maps to null. */

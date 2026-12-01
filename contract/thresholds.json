@@ -16,11 +16,11 @@
       "locationSubtitle": 0.9,
       "locationVerified": 0.9
     },
-    "bathroomsWhereHotelsDominate": 0.5,
     "bedroomsOfEntireHomes": 0.9,
     "exactLocationShare": { "min": 0.1, "max": 0.9 },
     "searchCardsWithPrice": 0.9
   },
+  "registrationSentinel": { "area": "anchorage-ak", "min": 0.5 },
   "ranges": {
     "nightlyPriceUsd": { "min": 10, "max": 20000 },
     "calendarMonths": 12
