@@ -339,7 +339,8 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     const outside = areaListings.filter((l) => l.location && !inBox(box, l.location.lat, l.location.lng));
     if (outside.length > 0) fail('ResponseChanged', `listings.${area.id}.coordinates`, `${outside.length} listing pages place the listing outside the area`);
   }
-  const rates = fillRates(listings, areas, sampled);
+  const sentinelArea = areas.find((a) => a.id === thresholds.registrationSentinel.area);
+  const rates = fillRates(listings, sentinelArea && { area: sentinelArea.id, ids: sampled.get(sentinelArea) ?? [] });
   if (!blocked) failures.push(...checkFillRates(rates, history, thresholds));
   for (const n of checkClosedSets(listings, thresholds)) {
     notices.push(n);

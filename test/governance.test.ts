@@ -4,7 +4,7 @@ import { AGENT_LABEL, LABEL, NOTICE_LABELS, checksMarker, describe as describeFa
 import { checkFillRates, fillRates } from '../scripts/live-check/fill-rates.ts';
 import { checkClosedSets } from '../scripts/live-check/closed-sets.ts';
 import type { Listing } from '../src/types.ts';
-import { loadContract, type Area, type Report } from '../scripts/live-check/contract.ts';
+import { loadContract, type Report } from '../scripts/live-check/contract.ts';
 
 describe('path allowlist', () => {
   const patterns = protectedPatterns();
@@ -107,21 +107,33 @@ describe('fill rates', () => {
       listing('Alpine, Texas, United States', true),
       listing('Terlingua, Texas, United States', false),
     ];
-    const rates = fillRates(listings, [], new Map());
+    const rates = fillRates(listings);
     expect(rates['locationSubtitle']).toBe(0.8);
     expect(rates['locationVerified']).toBe(0.8);
   });
-  it('leaves hotel rooms out of the per-area registration and bathroom rates', () => {
-    const home = (id: string) =>
-      ({ id, roomType: 'entire_home', propertyType: 'HOUSE', bathrooms: { count: 1, access: 'private', text: '1 bath' }, registration: 'STR1', photoUrls: [] }) as unknown as Listing;
+  it('measures registration only in the sentinel area, without hotel rooms', () => {
+    const home = (id: string, registration: string | null) =>
+      ({ id, roomType: 'entire_home', propertyType: 'HOUSE', registration, photoUrls: [] }) as unknown as Listing;
     const hotel = (id: string, roomType: string, propertyType: string) =>
-      ({ id, roomType, propertyType, bathrooms: null, registration: null, photoUrls: [] }) as unknown as Listing;
-    const listings = [home('1'), home('2'), home('3'), home('4'), home('5'), home('6'), hotel('7', 'private_room', 'HOTEL'), hotel('8', 'hotel_room', 'BOUTIQUE_HOTEL')];
-    const area = { id: 'anchorage-ak' } as Area;
-    const rates = fillRates(listings, [area], new Map([[area, listings.map((l) => l.id)]]));
-    expect(rates['registration.anchorage-ak']).toBe(1);
-    expect(rates['bathrooms.anchorage-ak']).toBe(1);
-    expect(rates['bathrooms']).toBe(0.75);
+      ({ id, roomType, propertyType, registration: null, photoUrls: [] }) as unknown as Listing;
+    const listings = [
+      home('1', 'STR1'), home('2', 'STR2'), home('3', 'STR3'), home('4', 'STR4'), home('5', 'STR5'), home('6', null),
+      hotel('7', 'private_room', 'HOTEL'), hotel('8', 'hotel_room', 'BOUTIQUE_HOTEL'), home('9', null),
+    ];
+    const rates = fillRates(listings, { area: 'anchorage-ak', ids: ['1', '2', '3', '4', '5', '6', '7', '8'] });
+    expect(rates['registration.anchorage-ak']).toBeCloseTo(5 / 6);
+    expect(Object.keys(rates).filter((k) => k.startsWith('registration'))).toEqual(['registration.anchorage-ak']);
+    expect(Object.keys(rates).filter((k) => k.startsWith('bathrooms.'))).toEqual([]);
+  });
+  it('holds the registration sentinel to its fixed floor, not the baseline', () => {
+    const { area, min } = thresholds.registrationSentinel;
+    const field = `registration.${area}`;
+    const now = Date.parse('2026-11-26T12:00:00Z');
+    const past = Array.from({ length: 6 }, (_, i) => ({ ...report(new Date(now - i * 4 * 3_600_000).toISOString(), []), fillRates: { [field]: 1 } }));
+    expect(checkFillRates({ [field]: min }, past, thresholds, now)).toEqual([]);
+    const failures = checkFillRates({ [field]: 0 }, past, thresholds, now);
+    expect(failures.map((f) => f.check)).toEqual([`fill.${field}`]);
+    expect(failures[0]!.message).toContain('fixed floor');
   });
 });
 
