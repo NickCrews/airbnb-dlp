@@ -293,7 +293,7 @@ if sent; then
   done_already "$PACKAGE@$FIRST_VERSION is on npm"
 else
   say "Builds the merge commit ${SHA:0:12} in $WORK, installs the tarball into an"
-  say "empty project and runs the small live check against it: about 40 requests"
+  say "empty project and runs the live check against it: about 150 requests"
   say "to airbnb.com, the same check the Release workflow runs."
   remove_work
   mkdir -p "$WORK"
@@ -303,7 +303,7 @@ else
   [[ -f "$TARBALL" ]] || fail "Expected $TARBALL. Is package.json's version $FIRST_VERSION at ${SHA:0:12}?"
   mkdir "$WORK/consumer"
   (cd "$WORK/consumer" && npm init -y >/dev/null && npm install --silent "$TARBALL")
-  (cd "$WORK/src" && node scripts/live-check/run.ts --small --package "$WORK/consumer/node_modules/$PACKAGE" --out "$WORK/out") \
+  (cd "$WORK/src" && LIVE_LIB="$WORK/consumer/node_modules/$PACKAGE" LIVE_OUT="$WORK/out" pnpm live-check --outputFile.json="$WORK/out/results.json") \
     || fail "The live check failed against the tarball; see $WORK/out/log.txt. Nothing was published."
   printf '  %s✓ passed%s the live check against %s\n' "$GREEN" "$RESET" "$TARBALL"
 fi
@@ -353,9 +353,9 @@ elif ! published; then
 else
   say "The tag tells the Release workflow that $FIRST_VERSION is out, so the next release is the next patch."
   notes="$(mktemp)"
-  if [[ -f "$WORK/out/report.json" ]]; then
+  if [[ -f "$WORK/out/results.json" ]]; then
     mkdir -p "$WORK/reports/live-check-report-node"
-    cp "$WORK/out/report.json" "$WORK/reports/live-check-report-node/"
+    cp "$WORK/out/results.json" "$WORK/out/fill-rates.json" "$WORK/reports/live-check-report-node/"
     node "$ROOT/scripts/release/notes.ts" "$WORK/reports" > "$notes"
   fi
   printf '\nPublished from the maintainer'"'"'s machine, so this version has no npm provenance. Later versions are published by the Release workflow with provenance.\n' >> "$notes"

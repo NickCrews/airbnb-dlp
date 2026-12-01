@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkPricesAddUp, priceProblem } from '../scripts/live-check/prices.ts';
-import { loadFixtures } from '../src/test/load-fixtures.ts';
+import { checkPricesAddUp, priceProblem } from './prices.ts';
+import { loadFixtures } from '../load-fixtures.ts';
 
 const price = (displayed: string, items: [string, string][], highlight?: [string, string]) => ({
   __typename: 'StructuredDisplayPrice',

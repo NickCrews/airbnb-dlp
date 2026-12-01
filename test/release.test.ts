@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { nextVersion } from '../scripts/release/version.ts';
-import { releaseNotes } from '../scripts/release/notes.ts';
-import type { Report } from '../scripts/live-check/contract.ts';
+import { type RuntimeRun, releaseNotes } from '../scripts/release/notes.ts';
 
 describe('release version', () => {
   it("releases package.json's version when nothing is released yet", () => {
@@ -32,26 +31,20 @@ describe('release version', () => {
 });
 
 describe('release notes', () => {
-  const report = (fillRates: Report['fillRates']): Report => ({
-    startedAt: '2026-11-27T10:00:00Z',
-    finishedAt: '2026-11-27T10:05:00Z',
-    small: true,
-    requests: 40,
-    passed: true,
-    failures: [],
-    notices: [],
+  const run = (fillRates: RuntimeRun['fillRates']): RuntimeRun => ({
+    results: { passed: true, startedAt: '2026-11-27T10:00:00Z', finishedAt: '2026-11-27T10:05:00Z', tests: 70, failures: [] },
     fillRates,
   });
 
   it('names the runtimes and lists the fill rates', () => {
-    const notes = releaseNotes({ node: report({ beds: 0.8, location: 1 }), deno: report(null) });
+    const notes = releaseNotes({ node: run({ beds: 0.8, location: 1 }), deno: run(null) });
     expect(notes).toContain('on deno, node before it was published');
     expect(notes).toContain('| beds | 80% |');
     expect(notes).toContain('| location | 100% |');
   });
   it('leaves out fill rates with too few listings to judge', () => {
     // JSON turns NaN into null.
-    const notes = releaseNotes({ node: report({ beds: null as unknown as number }) });
+    const notes = releaseNotes({ node: run({ beds: null }) });
     expect(notes).not.toContain('beds');
   });
 });

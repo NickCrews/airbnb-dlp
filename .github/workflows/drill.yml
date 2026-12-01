@@ -40,13 +40,13 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/live-check/run.ts --out .live-check/out
+      - run: pnpm live-check
       - if: always()
         run: |
           {
             echo '### Live check'
             echo
-            node -e 'const r=require("./.live-check/out/report.json"); console.log(`${r.passed ? "Passed" : "Failed"}: ${r.requests} requests, ${r.failures.length} failures.`); for (const f of r.failures) console.log(`- [${f.category}] \`${f.check}\`: ${f.message}`)'
+            node scripts/live-check/results.ts .live-check/out/results.json
           } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
         uses: actions/upload-artifact@v5
@@ -92,23 +92,19 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Live check on the broken branch
-        run: node scripts/live-check/run.ts --small --out .live-check/out || true
+        run: pnpm live-check || true
       - name: Expected category reported
         id: verdict
         run: |
-          expected=$(node scripts/drill/scenario-info.ts "$SCENARIO" expect)
-          found=$(node -e 'const r=require("./.live-check/out/report.json"); console.log(r.failures.map(f=>f.category).join(" "))')
-          echo "expected $expected; the live check reported: ${found:-nothing}"
+          set -o pipefail
           printf '### Detection\n\n| Step | Result | Detail |\n|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
-          if echo " $found " | grep -q " $expected "; then
+          if node scripts/drill/detected.ts .live-check/out/results.json "$SCENARIO" | tee -a "$GITHUB_STEP_SUMMARY"; then
             echo "detected=true" >> "$GITHUB_OUTPUT"
-            echo "| live check finds it | pass | reported $expected (all: ${found}) |" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "detected=false" >> "$GITHUB_OUTPUT"
-            echo "| live check finds it | FAIL | expected $expected, reported: ${found:-nothing} |" >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-      # Uploaded on failure too: the report and the recorded exchanges are what explain a missed detection.
+      # Uploaded on failure too: the results and the recorded exchanges are what explain a missed detection.
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: drill-detect, path: .live-check/out/, if-no-files-found: ignore }
@@ -137,7 +133,7 @@ jobs:
         id: file
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
-        run: node scripts/live-check/file-issues.ts .live-check/detect/report.json --drill "$BRANCH"
+        run: node scripts/live-check/file-issues.ts .live-check/detect --drill "$BRANCH"
       - name: Follow the repair
         id: watch
         env:
@@ -160,7 +156,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Live check on the repaired branch
         run: |
-          if node scripts/live-check/run.ts --small --out .live-check/out; then
+          if pnpm live-check; then
             printf '### Verification\n\nThe live check passes on the repaired branch.\n' >> "$GITHUB_STEP_SUMMARY"
           else
             printf '### Verification\n\nFAIL: the live check still fails on the repaired branch; see the drill-verify artifact.\n' >> "$GITHUB_STEP_SUMMARY"

@@ -10,8 +10,8 @@ The exported API is declared in the public modules in `src/`: the entry points `
 
 ## Data quality
 
-The library works against airbnb.com today, at the levels in `contract/thresholds.json`, in the areas listed in `contract/reference-areas.json`: the share of fetches that succeed per product, and the share of listings that carry each field (fill rates).
+The library works against airbnb.com today, at the levels the live check's tests set (`src/test/live/live-check.test.ts`), in the areas listed in `contract/reference-areas.ts`: the share of fetches that succeed per product, and the share of listings that carry each field (fill rates).
 
 ## Performance
 
-Fetches are as fast as Airbnb allows, and no faster. `contract/benchmark.json` sets the bar a change must meet against its base, measured on several runners: the live check passes on every runner, the change is refused no more often than the base, and it runs at least 0.9 times as fast.
+Fetches are as fast as Airbnb allows, and no faster. `contract/benchmark.ts` sets the bar a change must meet against its base, measured on several runners: the live check passes on every runner, the change is refused no more often than the base, and it runs at least 0.9 times as fast.

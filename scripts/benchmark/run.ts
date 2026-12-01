@@ -1,7 +1,7 @@
 /**
- * Benchmarks one machine: runs the live check (scripts/live-check/check.ts) on
- * the candidate implementation and, if given, on a base, and measures each
- * from the client's trace. The same command runs locally and on each runner of
+ * Benchmarks one machine: runs the live check (src/test/live/) on the candidate
+ * implementation and, if given, on a base, and measures each from the
+ * client's trace. The same command runs locally and on each runner of
  * the Benchmark workflow.
  *
  *   pnpm benchmark [--candidate <dir|git ref>] [--base <dir|git ref>] [--label <name>]
@@ -12,22 +12,22 @@
  *              Without it the result has no speed ratio.
  * --order      which runs first; the workflow alternates it across runners so
  *              neither side always gets the fresher IP address.
- * --sustained  run the live check's sustained-load stage on each side too.
- * --out        default .benchmark. Writes benchmark.json, summary.md, and per
- *              side <side>.trace.ndjson, <side>.log.txt and <side>.report.json.
+ * --sustained  run the live check's slow tests, its sustained load, on each side too.
+ * --out        default .benchmark. Writes benchmark.json, summary.md, and for
+ *              each side a <side>/ directory: the live check's output
+ *              (results.json, log.txt, fill rates) and trace.ndjson.
  *
  * The workload, the checks and the measurement come from this checkout; only
  * the library under test comes from --candidate and --base. Exit code 1 when
  * the candidate's live check fails.
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { TraceEvent } from '../../src/types.ts';
-import { type Library, liveCheck } from '../live-check/check.ts';
-import { type ArmResult, type MachineResult, armMetrics, loadBenchmarkContract, machineSummary } from './lib.ts';
+import { readResults } from '../live-check/results.ts';
+import { type ArmResult, type MachineResult, armMetrics, machineSummary } from './lib.ts';
 
 const root = resolve(new URL('../../', import.meta.url).pathname);
 const args = process.argv.slice(2);
@@ -36,7 +36,6 @@ const flag = (name: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 
-const contract = loadBenchmarkContract();
 const outDir = resolve(flag('--out') ?? '.benchmark');
 const label = flag('--label') ?? 'local';
 const order = flag('--order') ?? 'candidate-first';
@@ -71,31 +70,47 @@ function checkout(source: string): { dir: string; commit: string | null } {
   return { dir, commit };
 }
 
-async function load(dir: string): Promise<Library> {
-  const entry = await import(pathToFileURL(join(dir, 'src', 'entry-native.ts')).href);
-  const transport = await import(pathToFileURL(join(dir, 'src', 'transport', 'impit.ts')).href);
-  return { createClient: entry.createClient, bookableStays: entry.bookableStays, impitTransport: transport.impitTransport };
+/** Runs this checkout's live check on the library in `dir`, printing its output with the side's name. */
+function liveCheck(side: string, dir: string, sideOut: string): Promise<void> {
+  const tags = args.includes('--sustained') ? 'network' : 'network and not slow';
+  const vitest = join(root, 'node_modules', 'vitest', 'vitest.mjs');
+  const child = spawn(
+    process.execPath,
+    [vitest, 'run', 'src/test/live/live-check.test.ts', `--tags-filter=${tags}`, '--reporter=default', '--reporter=json', `--outputFile.json=${join(sideOut, 'results.json')}`],
+    { cwd: root, env: { ...process.env, LIVE_LIB: dir, LIVE_OUT: sideOut, LIVE_TRACE: join(sideOut, 'trace.ndjson') }, stdio: ['ignore', 'pipe', 'pipe'] },
+  );
+  const prefix = (chunk: Buffer) => chunk.toString().split('\n').filter(Boolean).map((line) => `[${side}] ${line}`).join('\n');
+  child.stdout.on('data', (chunk: Buffer) => {
+    const lines = prefix(chunk);
+    if (lines) console.log(lines);
+  });
+  child.stderr.on('data', (chunk: Buffer) => {
+    const lines = prefix(chunk);
+    if (lines) console.error(lines);
+  });
+  // A failing live check exits non-zero; its results say what failed.
+  return new Promise((done, fail) => {
+    child.on('error', fail);
+    child.on('close', () => done());
+  });
 }
 
 async function measure(side: 'candidate' | 'base', source: string): Promise<ArmResult> {
   const { dir, commit } = checkout(source);
-  const lib = await load(dir);
-  const events: TraceEvent[] = [];
+  const sideOut = join(outDir, side);
+  rmSync(sideOut, { recursive: true, force: true });
+  mkdirSync(sideOut, { recursive: true });
+  writeFileSync(join(sideOut, 'trace.ndjson'), '');
   console.log(`\n== ${side}: ${source}${commit ? ` (${commit.slice(0, 12)})` : ''}`);
-  const started = Date.now();
-  const { report, log } = await liveCheck({
-    lib,
-    small: contract.small,
-    sustained: args.includes('--sustained'),
-    history: [],
-    trace: (e) => events.push(e),
-    print: (line) => console.log(`[${side}] ${line}`),
-  });
-  const wallMs = Date.now() - started;
-  writeFileSync(join(outDir, `${side}.trace.ndjson`), events.map((e) => JSON.stringify(e)).join('\n') + '\n');
-  writeFileSync(join(outDir, `${side}.log.txt`), `${log.join('\n')}\n`);
-  writeFileSync(join(outDir, `${side}.report.json`), `${JSON.stringify(report, null, 2)}\n`);
-  return armMetrics(events, report, { source, commit, wallMs });
+  await liveCheck(side, dir, sideOut);
+  const events = readFileSync(join(sideOut, 'trace.ndjson'), 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as TraceEvent);
+  const resultsPath = join(sideOut, 'results.json');
+  const results = existsSync(resultsPath)
+    ? readResults(resultsPath)
+    : { passed: false, startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(), tests: 0, failures: [{ test: 'live check', message: 'vitest wrote no results' }] };
+  // The benchmark keeps no recorded exchanges: a live check run of its own records them.
+  rmSync(join(sideOut, 'recordings.json.gz'), { force: true });
+  return armMetrics(events, results, { source, commit });
 }
 
 try {
