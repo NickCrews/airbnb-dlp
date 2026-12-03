@@ -254,11 +254,11 @@ export interface Listing {
   }) | null;
   /** Set only when the host publishes a street address. */
   address: string | null;
-  /** From Airbnb's roomType value; null if Airbnb sends none, or one the library does not know. */
+  /** From Airbnb's roomType value; null when Airbnb sends none, or a value we haven't accounted for. */
   roomType: RoomType | null;
   /** Airbnb's roomType value as sent, e.g. "Entire home/apt"; null when Airbnb sends none. */
   roomTypeText: string | null;
-  /** From Airbnb's propertyType value; null if Airbnb sends none, or one the library does not know. */
+  /** From Airbnb's propertyType value; null when Airbnb sends none, or a value we haven't accounted for. */
   propertyType: PropertyType | null;
   /** Airbnb's propertyType value as sent, e.g. "TINY_HOUSE"; null when Airbnb sends none. */
   propertyTypeText: string | null;
