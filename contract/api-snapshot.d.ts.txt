@@ -431,7 +431,7 @@ import type { Calendar, IsoDate, Stay } from './types.js';
 export declare function bookableStays(calendar: Calendar, from: IsoDate): Iterable<Stay>;
 
 // ---- reference
-import type { ListingId, PropertyGroup } from './types.js';
+import type { ListingId } from './types.js';
 /** Every RoomType: how much of a place the guest books. */
 export declare const ROOM_TYPES: readonly ["entire_home", "private_room", "shared_room", "hotel_room"];
 /**
@@ -442,8 +442,6 @@ export declare const ROOM_TYPES: readonly ["entire_home", "private_room", "share
 export declare const PROPERTY_TYPES: readonly ["apartment", "bnb", "boutique_hotel", "bungalow", "cabin", "campsite", "chalet", "condominium", "cottage", "dome", "earthhouse", "farmstay", "guesthouse", "hostel", "hotel", "house", "loft", "nature_eco_lodge", "other", "private_suite", "rv", "serviced_apartment", "shipping_container", "tent", "tiny_house", "townhouse", "vacation_home", "villa", "yurt"];
 /** Airbnb's numeric amenity ids, as its search filter panel uses them. */
 export declare const AMENITIES: Record<string, number>;
-/** Search's l2 property type ids. */
-export declare const PROPERTY_GROUP_IDS: Record<PropertyGroup, number>;
 export declare function listingUrl(id: ListingId): string;
 
 // ---- testing/index

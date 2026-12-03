@@ -15,8 +15,16 @@ import { dayNumber } from '../dates.ts';
 import { AirbnbError } from '../errors.ts';
 import { ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, asString, dig, isString, parseAmount } from '../json.ts';
-import { AMENITIES, PROPERTY_GROUP_IDS } from '../reference.ts';
-import type { BBox, SearchHit, SearchListing, SearchQuery } from '../types.ts';
+import { AMENITIES } from '../reference.ts';
+import type { BBox, PropertyGroup, SearchHit, SearchListing, SearchQuery } from '../types.ts';
+
+/** Airbnb's l2PropertyTypeIds for each property group search filters on. */
+const PROPERTY_GROUP_IDS: Record<PropertyGroup, number> = {
+  house: 1,
+  guesthouse: 2,
+  apartment: 3,
+  hotel: 4,
+};
 
 /** Seed price bands, per night; null is open-ended. Dense bands are split further. */
 export const PRICE_SEEDS: [number, number | null][] = [
