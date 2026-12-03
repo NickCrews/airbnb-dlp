@@ -1,4 +1,4 @@
-import type { Listing } from '../../src/types.ts';
+import type { Listing, PropertyType } from '../../src/types.ts';
 import type { Failure, FillRates, Report, Thresholds } from './contract.ts';
 
 /** Below this many listings a fill rate says too little to judge, so it is left out. */
@@ -7,7 +7,7 @@ export const MIN_SAMPLE = 5;
 const share = (items: Listing[], has: (l: Listing) => boolean) =>
   items.length < MIN_SAMPLE ? NaN : items.filter(has).length / items.length;
 
-export const OUTDOOR_TYPES = new Set(['campsite', 'tent', 'rv']);
+export const OUTDOOR_TYPES = new Set<PropertyType>(['campsite', 'tent', 'rv']);
 
 const FIELDS: Record<string, (l: Listing) => boolean> = {
   location: (l) => l.location !== null,
@@ -26,7 +26,7 @@ export function fillRates(listings: Listing[]): FillRates {
   const rates: FillRates = {};
   for (const [field, has] of Object.entries(FIELDS)) rates[field] = share(listings, has);
   // Campsites, tents and RVs have no bedroom line on Airbnb, so they are not counted.
-  const entire = listings.filter((l) => l.roomType === 'entire_home' && !OUTDOOR_TYPES.has(l.propertyType ?? ''));
+  const entire = listings.filter((l) => l.roomType === 'entire_home' && !(l.propertyType !== null && OUTDOOR_TYPES.has(l.propertyType)));
   rates['bedroomsOfEntireHomes'] = share(entire, (l) => l.bedrooms?.count != null);
   rates['exactLocation'] = share(listings.filter((l) => l.location?.exact != null), (l) => l.location!.exact === true);
   return rates;

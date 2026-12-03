@@ -7,7 +7,7 @@
 import type { AirbnbError, ErrorCategory } from '../../src/errors.ts';
 import { header, isChallenge } from '../../src/classify.ts';
 import { recordingTransport, type Recording } from '../../src/testing/index.ts';
-import type { BBox, Calendar, Client, ClientOptions, Listing, Outcome, Result, SearchHit, SearchQuery, Stay, TraceEvent, Transport } from '../../src/types.ts';
+import type { BBox, Calendar, Client, ClientOptions, Listing, Outcome, PropertyType, Result, SearchHit, SearchQuery, Stay, TraceEvent, Transport } from '../../src/types.ts';
 import { inBox } from '../../src/products/search.ts';
 import { safeToday, addDays } from '../../src/dates.ts';
 import { type Area, type Failure, type Report, loadContract, sampleEvenly } from './contract.ts';
@@ -254,7 +254,7 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     },
     // Three-bedroom homes are rare in the cheap band, so this filter uses a higher one.
     { name: 'minBedrooms', query: { minBedrooms: 3, nightlyPrice: { min: 250, max: 260 } }, page: (l) => l.bedrooms?.count == null || l.bedrooms.count >= 3 },
-    { name: 'propertyGroups', query: { propertyGroups: ['apartment'] }, page: (l) => l.propertyType === null || ['apartment', 'condominium', 'serviced_apartment', 'loft'].includes(l.propertyType) },
+    { name: 'propertyGroups', query: { propertyGroups: ['apartment'] }, page: (l) => l.propertyType === null || new Set<PropertyType>(['apartment', 'condominium', 'serviced_apartment', 'loft']).has(l.propertyType) },
   ];
   for (const filter of small ? FILTERS.slice(0, 2) : FILTERS) {
     const query: SearchQuery = { area: { bbox: filterBox }, nightlyPrice: FILTER_BAND, ...filter.query };
