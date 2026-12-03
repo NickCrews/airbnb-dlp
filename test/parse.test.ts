@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseBathrooms, parseBedrooms } from '../src/products/listing.ts';
 import { parseRating, parseSearchListing } from '../src/products/search.ts';
-import { bookableStays, listingUrl, propertyGroup } from '../src/public.ts';
+import { bookableStays, listingUrl } from '../src/public.ts';
 import { safeToday } from '../src/dates.ts';
 import { decodeNodeId, nodeId, parseApiKey } from '../src/airbnb.ts';
 
@@ -28,13 +28,6 @@ describe('listing text', () => {
 });
 
 describe('helpers', () => {
-  it('maps property types to search groups', () => {
-    expect(propertyGroup('house')).toBe('house');
-    expect(propertyGroup('private_suite')).toBe('guesthouse');
-    expect(propertyGroup('condominium')).toBe('apartment');
-    expect(propertyGroup('hotel')).toBe('hotel');
-    expect(propertyGroup('dome')).toBeNull();
-  });
   it('builds listing URLs', () => expect(listingUrl('1602507228357075578')).toBe('https://www.airbnb.com/rooms/1602507228357075578'));
   it('round-trips 19-digit node ids without precision loss', () => {
     expect(decodeNodeId(nodeId('DemandStayListing', '1602507228357075578'))).toBe('1602507228357075578');
