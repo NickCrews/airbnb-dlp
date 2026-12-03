@@ -62,7 +62,7 @@ Listing ids are strings, since newer ids are beyond a JavaScript number's precis
 
 - `bookableStays(calendar, from)` lists every stay a calendar shows as bookable, applying its check-in, check-out and night rules. Feed it to `priceQuotes`.
 - `listingUrl(id)` gives the listing's page on airbnb.com.
-- `AMENITIES` maps amenity names to Airbnb's ids.
+- `AMENITIES`, `PROPERTY_TYPES` and `ROOM_TYPES` list every value of `Amenity`, `PropertyType` and `RoomType`.
 
 ## Bulk calls and errors
 
