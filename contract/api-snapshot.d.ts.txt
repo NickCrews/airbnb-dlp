@@ -15,7 +15,7 @@ export { listingUrl, AMENITIES, PROPERTY_TYPES, ROOM_TYPES } from './reference.j
 
 // ---- types
 import type { AirbnbError, ErrorCategory } from './errors.js';
-import type { PROPERTY_TYPES, ROOM_TYPES } from './reference.js';
+import type { AMENITIES, PROPERTY_TYPES, ROOM_TYPES } from './reference.js';
 /**
  * A decimal string: newer ids have 19 digits, beyond a JS number's precision.
  * A string rather than a bigint, so results survive JSON.stringify.
@@ -256,8 +256,8 @@ export type RoomType = (typeof ROOM_TYPES)[number];
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
 /** Search filters property types in only four groups. */
 export type PropertyGroup = 'house' | 'guesthouse' | 'apartment' | 'hotel';
-/** Library names for Airbnb's numeric amenity ids, e.g. 'wifi' (4), 'kitchen' (8), 'hot_tub' (25). See AMENITIES. */
-export type Amenity = string;
+/** An amenity search can filter on. See AMENITIES. */
+export type Amenity = (typeof AMENITIES)[number];
 /**
  * One listing found by one query, streamed as found. Each listing appears once
  * per query; a listing matching two queries appears once for each. Whether a
@@ -440,8 +440,8 @@ export declare const ROOM_TYPES: readonly ["entire_home", "private_room", "share
  * those has a null propertyType and the value in propertyTypeText.
  */
 export declare const PROPERTY_TYPES: readonly ["apartment", "bnb", "boutique_hotel", "bungalow", "cabin", "campsite", "chalet", "condominium", "cottage", "dome", "earthhouse", "farmstay", "guesthouse", "hostel", "hotel", "house", "loft", "nature_eco_lodge", "other", "private_suite", "rv", "serviced_apartment", "shipping_container", "tent", "tiny_house", "townhouse", "vacation_home", "villa", "yurt"];
-/** Airbnb's numeric amenity ids, as its search filter panel uses them. */
-export declare const AMENITIES: Record<string, number>;
+/** Every Amenity: the amenities search can filter on. */
+export declare const AMENITIES: readonly ["wifi", "air_conditioning", "pool", "kitchen", "free_parking", "smoking_allowed", "gym", "breakfast", "hot_tub", "indoor_fireplace", "heating", "washer", "dryer", "smoke_alarm", "carbon_monoxide_alarm", "hair_dryer", "iron", "dedicated_workspace", "self_check_in", "tv", "ev_charger", "bbq_grill", "step_free_access", "wide_guest_entrance", "disabled_parking", "step_free_bedroom_access", "wide_bedroom_entrance", "step_free_bathroom_access", "wide_bathroom_entrance", "crib", "ceiling_hoist", "shower_grab_bar", "toilet_grab_bar", "step_free_shower", "shower_chair", "king_bed"];
 export declare function listingUrl(id: ListingId): string;
 
 // ---- testing/index
