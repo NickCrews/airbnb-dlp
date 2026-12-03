@@ -20,7 +20,7 @@ export const ROOM_TYPE_TEXT: Record<string, RoomType> = {
   'Hotel room': 'hotel_room',
 };
 
-/** Airbnb's propertyType enum value, such as `TINY_HOUSE`, as a PropertyType; null for one the library does not know. */
+/** Airbnb's propertyType enum value, such as `TINY_HOUSE`, as a PropertyType; null for one we haven't accounted for. */
 function toPropertyType(text: string): PropertyType | null {
   const value = text.toLowerCase();
   return (PROPERTY_TYPES as readonly string[]).includes(value) ? (value as PropertyType) : null;

@@ -4,9 +4,9 @@ import type { ListingId, PropertyGroup } from './types.ts';
 export const ROOM_TYPES = ['entire_home', 'private_room', 'shared_room', 'hotel_room'] as const;
 
 /**
- * Every PropertyType: the values of Airbnb's propertyType enum the library
- * knows, lowercased. Airbnb's enum has more; a listing with one of those has a
- * null propertyType and the value in propertyTypeText.
+ * Every PropertyType: the values of Airbnb's propertyType enum we have
+ * accounted for, lowercased. Airbnb's enum has more; a listing with one of
+ * those has a null propertyType and the value in propertyTypeText.
  */
 export const PROPERTY_TYPES = [
   'apartment',

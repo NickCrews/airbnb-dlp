@@ -58,7 +58,7 @@ Search has no room-type filter: Airbnb's own filter ignores some room types, and
 
 Listing ids are strings, since newer ids are beyond a JavaScript number's precision.
 
-`Listing.roomType` and `Listing.propertyType` each hold one of a closed set of lowercase values, `ROOM_TYPES` and `PROPERTY_TYPES`. A value Airbnb sends that the library does not know is null, and Airbnb's value as sent is in `roomTypeText` or `propertyTypeText`.
+`Listing.roomType` and `Listing.propertyType` each hold one of a closed set of lowercase values, `ROOM_TYPES` and `PROPERTY_TYPES`. A value Airbnb sends that we haven't accounted for is null, and Airbnb's value as sent is in `roomTypeText` or `propertyTypeText`.
 
 ### Helpers
 

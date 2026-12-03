@@ -296,11 +296,11 @@ export interface Listing {
     }) | null;
     /** Set only when the host publishes a street address. */
     address: string | null;
-    /** From Airbnb's roomType value; null if Airbnb sends none, or one the library does not know. */
+    /** From Airbnb's roomType value; null when Airbnb sends none, or a value we haven't accounted for. */
     roomType: RoomType | null;
     /** Airbnb's roomType value as sent, e.g. "Entire home/apt"; null when Airbnb sends none. */
     roomTypeText: string | null;
-    /** From Airbnb's propertyType value; null if Airbnb sends none, or one the library does not know. */
+    /** From Airbnb's propertyType value; null when Airbnb sends none, or a value we haven't accounted for. */
     propertyType: PropertyType | null;
     /** Airbnb's propertyType value as sent, e.g. "TINY_HOUSE"; null when Airbnb sends none. */
     propertyTypeText: string | null;
@@ -435,9 +435,9 @@ import type { ListingId, PropertyGroup } from './types.js';
 /** Every RoomType: how much of a place the guest books. */
 export declare const ROOM_TYPES: readonly ["entire_home", "private_room", "shared_room", "hotel_room"];
 /**
- * Every PropertyType: the values of Airbnb's propertyType enum the library
- * knows, lowercased. Airbnb's enum has more; a listing with one of those has a
- * null propertyType and the value in propertyTypeText.
+ * Every PropertyType: the values of Airbnb's propertyType enum we have
+ * accounted for, lowercased. Airbnb's enum has more; a listing with one of
+ * those has a null propertyType and the value in propertyTypeText.
  */
 export declare const PROPERTY_TYPES: readonly ["apartment", "bnb", "boutique_hotel", "bungalow", "cabin", "campsite", "chalet", "condominium", "cottage", "dome", "earthhouse", "farmstay", "guesthouse", "hostel", "hotel", "house", "loft", "nature_eco_lodge", "other", "private_suite", "rv", "serviced_apartment", "shipping_container", "tent", "tiny_house", "townhouse", "vacation_home", "villa", "yurt"];
 /** Airbnb's numeric amenity ids, as its search filter panel uses them. */

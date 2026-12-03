@@ -30,13 +30,13 @@ describe('listing parser', () => {
     expect(baseline.photoUrls.length).toBeGreaterThan(0);
   });
 
-  it('keeps a room type it does not recognise as text', () => {
+  it('keeps a room type we have not accounted for as text', () => {
     const changed = parse(body.replaceAll(`"roomType":${JSON.stringify(baseline.roomTypeText)}`, '"roomType":"Treehouse room"'));
     expect(changed.roomType).toBeNull();
     expect(changed.roomTypeText).toBe('Treehouse room');
   });
 
-  it('lowercases a property type it knows and keeps one it does not as text', () => {
+  it('lowercases a property type we have accounted for and keeps one we have not as text', () => {
     expect(baseline.propertyType).toBe(baseline.propertyTypeText!.toLowerCase());
     const changed = parse(body.replaceAll(`"propertyType":${JSON.stringify(baseline.propertyTypeText)}`, '"propertyType":"TREEHOUSE"'));
     expect(changed.propertyType).toBeNull();
