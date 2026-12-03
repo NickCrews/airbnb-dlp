@@ -15,9 +15,8 @@ import { dayNumber } from '../dates.ts';
 import { AirbnbError } from '../errors.ts';
 import { ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, asString, dig, isString } from '../json.ts';
-import { AMENITIES } from '../reference.ts';
 import { parsePrice } from './price.ts';
-import type { BBox, PropertyGroup, SearchHit, SearchListing, SearchQuery } from '../types.ts';
+import type { Amenity, BBox, PropertyGroup, SearchHit, SearchListing, SearchQuery } from '../types.ts';
 
 /** Airbnb's l2PropertyTypeIds for each property group search filters on. */
 const PROPERTY_GROUP_IDS: Record<PropertyGroup, number> = {
@@ -25,6 +24,46 @@ const PROPERTY_GROUP_IDS: Record<PropertyGroup, number> = {
   guesthouse: 2,
   apartment: 3,
   hotel: 4,
+};
+
+/** Airbnb's numeric amenity ids, as its search filter panel uses them. */
+const AMENITY_IDS: Record<Amenity, number> = {
+  wifi: 4,
+  air_conditioning: 5,
+  pool: 7,
+  kitchen: 8,
+  free_parking: 9,
+  smoking_allowed: 11,
+  gym: 15,
+  breakfast: 16,
+  hot_tub: 25,
+  indoor_fireplace: 27,
+  heating: 30,
+  washer: 33,
+  dryer: 34,
+  smoke_alarm: 35,
+  carbon_monoxide_alarm: 36,
+  hair_dryer: 45,
+  iron: 46,
+  dedicated_workspace: 47,
+  self_check_in: 51,
+  tv: 58,
+  ev_charger: 97,
+  bbq_grill: 99,
+  step_free_access: 110,
+  wide_guest_entrance: 111,
+  disabled_parking: 114,
+  step_free_bedroom_access: 115,
+  wide_bedroom_entrance: 116,
+  step_free_bathroom_access: 120,
+  wide_bathroom_entrance: 121,
+  crib: 286,
+  ceiling_hoist: 291,
+  shower_grab_bar: 294,
+  toilet_grab_bar: 295,
+  step_free_shower: 296,
+  shower_chair: 297,
+  king_bed: 1000,
 };
 
 /** Seed price bands, per night; null is open-ended. Dense bands are split further. */
@@ -201,9 +240,8 @@ export function rawParams(query: SearchQuery, cell: Cell | null): RawParam[] {
   }
   if (query.amenities?.length) {
     params.push(['amenities', query.amenities.map((a) => {
-      const id = AMENITIES[a];
-      if (id === undefined) throw new AirbnbError('RequestRejected', `unknown amenity: ${a}`);
-      return String(id);
+      if (!Object.hasOwn(AMENITY_IDS, a)) throw new AirbnbError('RequestRejected', `unknown amenity: ${a}`);
+      return String(AMENITY_IDS[a]);
     })]);
   }
   if (query.instantBook) params.push(['ib', ['true']]);
