@@ -1,4 +1,4 @@
-import type { ListingId, PropertyGroup, PropertyType } from './types.ts';
+import type { ListingId, PropertyGroup } from './types.ts';
 
 /** Every RoomType: how much of a place the guest books. */
 export const ROOM_TYPES = ['entire_home', 'private_room', 'shared_room', 'hotel_room'] as const;
@@ -87,23 +87,6 @@ export const PROPERTY_GROUP_IDS: Record<PropertyGroup, number> = {
   apartment: 3,
   hotel: 4,
 };
-
-const GROUPS: Partial<Record<PropertyType, PropertyGroup>> = {
-  house: 'house',
-  guesthouse: 'guesthouse',
-  private_suite: 'guesthouse',
-  apartment: 'apartment',
-  condominium: 'apartment',
-  hotel: 'hotel',
-};
-
-/**
- * house is 'house'; guesthouse and private_suite are 'guesthouse'; apartment and condominium are
- * 'apartment'; hotel is 'hotel'. Types in no group, such as dome, return null.
- */
-export function propertyGroup(type: PropertyType): PropertyGroup | null {
-  return GROUPS[type] ?? null;
-}
 
 export function listingUrl(id: ListingId): string {
   return `https://www.airbnb.com/rooms/${id}`;

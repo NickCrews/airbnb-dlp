@@ -11,7 +11,7 @@ export type * from './types.js';
 export { AirbnbError, BlockedError } from './errors.js';
 export type { ErrorCategory } from './errors.js';
 export { bookableStays } from './stays.js';
-export { listingUrl, propertyGroup, AMENITIES, PROPERTY_TYPES, ROOM_TYPES } from './reference.js';
+export { listingUrl, AMENITIES, PROPERTY_TYPES, ROOM_TYPES } from './reference.js';
 
 // ---- types
 import type { AirbnbError, ErrorCategory } from './errors.js';
@@ -431,7 +431,7 @@ import type { Calendar, IsoDate, Stay } from './types.js';
 export declare function bookableStays(calendar: Calendar, from: IsoDate): Iterable<Stay>;
 
 // ---- reference
-import type { ListingId, PropertyGroup, PropertyType } from './types.js';
+import type { ListingId, PropertyGroup } from './types.js';
 /** Every RoomType: how much of a place the guest books. */
 export declare const ROOM_TYPES: readonly ["entire_home", "private_room", "shared_room", "hotel_room"];
 /**
@@ -444,11 +444,6 @@ export declare const PROPERTY_TYPES: readonly ["apartment", "bnb", "boutique_hot
 export declare const AMENITIES: Record<string, number>;
 /** Search's l2 property type ids. */
 export declare const PROPERTY_GROUP_IDS: Record<PropertyGroup, number>;
-/**
- * house is 'house'; guesthouse and private_suite are 'guesthouse'; apartment and condominium are
- * 'apartment'; hotel is 'hotel'. Types in no group, such as dome, return null.
- */
-export declare function propertyGroup(type: PropertyType): PropertyGroup | null;
 export declare function listingUrl(id: ListingId): string;
 
 // ---- testing/index
