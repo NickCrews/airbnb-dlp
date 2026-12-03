@@ -58,14 +58,11 @@ Search has no room-type filter: Airbnb's own filter ignores some room types, and
 
 Listing ids are strings, since newer ids are beyond a JavaScript number's precision.
 
-`Listing.roomType` and `Listing.propertyType` each hold one of a closed set of lowercase values, `ROOM_TYPES` and `PROPERTY_TYPES`. A value Airbnb sends that we haven't accounted for is null, and Airbnb's value as sent is in `roomTypeText` or `propertyTypeText`.
-
 ### Helpers
 
 - `bookableStays(calendar, from)` lists every stay a calendar shows as bookable, applying its check-in, check-out and night rules. Feed it to `priceQuotes`.
 - `listingUrl(id)` gives the listing's page on airbnb.com.
 - `AMENITIES` maps amenity names to Airbnb's ids.
-- `ROOM_TYPES` and `PROPERTY_TYPES` list every `RoomType` and `PropertyType`.
 
 ## Bulk calls and errors
 
