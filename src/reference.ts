@@ -1,4 +1,4 @@
-import type { ListingId, PropertyGroup } from './types.ts';
+import type { ListingId } from './types.ts';
 
 /** Every RoomType: how much of a place the guest books. */
 export const ROOM_TYPES = ['entire_home', 'private_room', 'shared_room', 'hotel_room'] as const;
@@ -78,14 +78,6 @@ export const AMENITIES: Record<string, number> = {
   step_free_shower: 296,
   shower_chair: 297,
   king_bed: 1000,
-};
-
-/** Search's l2 property type ids. */
-export const PROPERTY_GROUP_IDS: Record<PropertyGroup, number> = {
-  house: 1,
-  guesthouse: 2,
-  apartment: 3,
-  hotel: 4,
 };
 
 export function listingUrl(id: ListingId): string {
