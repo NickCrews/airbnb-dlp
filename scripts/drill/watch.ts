@@ -113,6 +113,8 @@ async function drillAgentPath(): Promise<boolean> {
     heartbeat(`no pull request yet; issue #${issue.number} is ${now.state} with labels ${labelsOf(now).join(', ')} and ${now.comments} comments`);
   }
   if (!record('agent opened a pull request', pull !== null, pull ? `#${pull.number} into ${branch}` : `none within ${PR_TIMEOUT_MS / 60_000} min`)) return false;
+  // A draft pull request is a hand-over to the maintainer, not a repair.
+  if (!record('agent repaired it', !pull.draft, pull.draft ? `#${pull.number} is a draft: handed to the maintainer` : `#${pull.number} is ready for review`)) return false;
   console.log(`waiting up to ${CHECKS_TIMEOUT_MS / 60_000} min for ${REQUIRED_CHECKS.join(', ')} on ${pull.html_url}`);
   lastHeartbeat = 0;
 

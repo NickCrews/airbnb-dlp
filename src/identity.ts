@@ -1,6 +1,6 @@
 /**
  * Request identity: what every request says about itself. The repair agent
- * may change these to match a current browser (AGENTS.md). The TLS
+ * may change these to match a current browser (docs/repair.md). The TLS
  * fingerprint lives in the transport (src/transport/), and the pace in
  * src/scheduler.ts.
  */
