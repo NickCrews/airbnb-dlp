@@ -27,7 +27,7 @@ const PROPERTY_GROUP_IDS: Record<PropertyGroup, number> = {
 };
 
 /** Airbnb's numeric amenity ids, as its search filter panel uses them. */
-const AMENITY_IDS: Record<Amenity, number> = {
+export const AMENITY_IDS: Record<Amenity, number> = {
   wifi: 4,
   air_conditioning: 5,
   pool: 7,
