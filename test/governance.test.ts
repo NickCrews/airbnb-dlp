@@ -119,8 +119,6 @@ describe('registration', () => {
   const { area } = thresholds.registration;
   const home = (id: string, registration: string | null) =>
     ({ id, roomType: 'entire_home', propertyType: 'house', registration, photoUrls: [] }) as unknown as Listing;
-  const hotel = (id: string, roomType: string, propertyType: string) =>
-    ({ id, roomType, propertyType, registration: null, photoUrls: [] }) as unknown as Listing;
   const homes = (shown: number, missing: number) => [
     ...Array.from({ length: shown }, (_, i) => home(`s${i}`, `STR${i}`)),
     ...Array.from({ length: missing }, (_, i) => home(`m${i}`, null)),
@@ -133,9 +131,11 @@ describe('registration', () => {
     expect(failures.map((f) => f.check)).toEqual([`registration.${area}`]);
     expect(failures[0]!.message).toContain('1 of 8');
   });
-  it('leaves hotel rooms out', () => {
-    const listings = [...homes(5, 0), hotel('h1', 'private_room', 'hotel'), hotel('h2', 'hotel_room', 'boutique_hotel'), hotel('h3', 'hotel_room', 'hotel'), hotel('h4', 'hotel_room', 'hotel'), hotel('h5', 'hotel_room', 'hotel'), hotel('h6', 'hotel_room', 'hotel')];
-    expect(checkRegistration(listings, thresholds)).toEqual([]);
+  it('counts hotel rooms like any other listing', () => {
+    const hotel = (id: string) => ({ id, roomType: 'hotel_room', propertyType: 'hotel', registration: null, photoUrls: [] }) as unknown as Listing;
+    const failures = checkRegistration([...homes(3, 2), hotel('h1'), hotel('h2')], thresholds);
+    expect(failures.map((f) => f.check)).toEqual([`registration.${area}`]);
+    expect(failures[0]!.message).toContain('3 of 7');
   });
   it('says nothing about too few listings', () => {
     expect(checkRegistration(homes(0, 4), thresholds)).toEqual([]);
