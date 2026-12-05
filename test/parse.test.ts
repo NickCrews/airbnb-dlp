@@ -65,6 +65,16 @@ describe('search card', () => {
       price: { total: { amount: 936, currency: 'USD' }, nights: 5, nightly: { amount: 187.2, currency: 'USD' } },
     });
   });
+  it('reports the discounted nightly rate when a long-stay discount applies', () => {
+    const discounted = {
+      ...card,
+      structuredDisplayPrice: {
+        primaryLine: { __typename: 'DiscountedDisplayPriceLine', discountedPrice: '$528', originalPrice: '$1,110', qualifier: 'for 5 nights' },
+        explanationData: { priceDetails: [{ items: [{ description: '5 nights x $222.00', priceString: '$1,110.00' }, { description: 'Long stay discount', priceString: '-$582.62' }] }] },
+      },
+    };
+    expect(parseSearchListing(discounted, 'USD')?.price).toEqual({ total: { amount: 528, currency: 'USD' }, nights: 5, nightly: { amount: 105.6, currency: 'USD' } });
+  });
   it('skips results that are not stays', () => expect(parseSearchListing({ __typename: 'Ad' }, 'USD')).toBeNull());
   it('reads ratings with and without counts', () => {
     expect(parseRating('4.8')).toEqual({ rating: 4.8, reviewCount: null });
