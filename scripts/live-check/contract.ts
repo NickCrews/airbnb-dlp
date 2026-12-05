@@ -23,7 +23,7 @@ export interface Thresholds {
     exactLocationShare: { min: number; max: number };
     searchCardsWithPrice: number;
   };
-  /** An area where nearly every listing shows a registration, and the share of its sampled listings, hotel rooms left out, below which the check fails. */
+  /** An area where nearly every listing shows a registration, and the share of its sampled listings below which the check fails. */
   registration: { area: string; minShare: number };
   ranges: { nightlyPriceUsd: { min: number; max: number }; calendarMonths: number };
   coverage: { auditBoxes: number; maxMissShare: number };
