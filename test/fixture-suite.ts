@@ -6,7 +6,7 @@
 import { makeCreateClient } from '../src/client.ts';
 import type { Recording } from '../src/testing/index.ts';
 import { replayTransport } from '../src/testing/index.ts';
-import type { Clock, Outcome } from '../src/types.ts';
+import type { Clock, Outcome, Price, PriceQuote, Result, SearchHit } from '../src/types.ts';
 
 export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'reviews';
 
@@ -87,7 +87,27 @@ export async function replayFixture(fixture: Fixture): Promise<{ outcome: Outcom
       }
     }
   }
+  problems.push(...priceProblems(fixture.product, items).map((p) => `${label}: ${p}`));
   return { outcome, items, problems };
+}
+
+/** Every recorded card has a price, and every price line is one the library can name. */
+function priceProblems(product: Product, items: unknown[]): string[] {
+  const prices: Price[] = [];
+  const problems: string[] = [];
+  if (product === 'search') {
+    const unpriced = (items as SearchHit[]).filter((h) => h.listing.price === null).length;
+    if (unpriced > 0) problems.push(`${unpriced} search cards have no parsed price`);
+    for (const h of items as SearchHit[]) if (h.listing.price) prices.push(h.listing.price);
+  } else if (product === 'priceQuotes') {
+    for (const r of items as Result<unknown, PriceQuote>[]) if (r.ok) prices.push(r.value);
+  }
+  const unnamed = new Set<string>();
+  for (const i of prices.flatMap((p) => p.items)) {
+    if (i.type === 'other' || (i.type === 'discount' && i.discountType === null) || (i.type === 'fee' && i.feeType === null)) unnamed.add(i.rawText);
+  }
+  if (unnamed.size > 0) problems.push(`price lines the library cannot name: ${[...unnamed].map((t) => JSON.stringify(t)).join(', ')}`);
+  return problems;
 }
 
 export async function runFixtureSuite(fixtures: Fixture[]): Promise<string[]> {

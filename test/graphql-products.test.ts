@@ -53,8 +53,9 @@ describe('calendars', () => {
 });
 
 describe('priceQuotes', () => {
+  const usd = (amount: number) => ({ amount, currency: 'USD' });
   const stay = { id: '42', checkIn: '2027-01-01', checkOut: '2027-01-03', guests: { adults: 2 } };
-  it('reads the total and breakdown', async () => {
+  it('reads the total and line items', async () => {
     const t = fakeTransport(() =>
       json({
         data: {
@@ -79,7 +80,11 @@ describe('priceQuotes', () => {
     const { items } = await testClient(t).priceQuotes([stay]).all();
     expect(items[0]!.ok && items[0]!.value).toEqual({
       total: { amount: 241, currency: 'USD' },
-      breakdown: ['2 nights x $120.50 $241.00', 'Cleaning fee $80.00'],
+      nights: 2,
+      items: [
+        { rawText: '2 nights x $120.50', amount: usd(241), type: 'nights', nights: 2, perNight: usd(120.5), originalAmount: null },
+        { rawText: 'Cleaning fee', amount: usd(80), type: 'fee', feeType: null },
+      ],
     });
     expect(graphqlVariables(t.requests[1]!).guestCounts).toEqual({ numberOfAdults: 2, numberOfChildren: 0, numberOfInfants: 0, numberOfPets: 0 });
   });

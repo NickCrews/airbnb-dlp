@@ -15,6 +15,11 @@ import { checkFillRates, fillRates } from './fill-rates.ts';
 import { checkRegistration } from './registration.ts';
 import { checkClosedSets } from './closed-sets.ts';
 
+/** A card's total per night, or null when it has no price. */
+function perNight(h: SearchHit): number | null {
+  return h.listing.price ? h.listing.price.total.amount / h.listing.price.nights : null;
+}
+
 /** The parts of a library build the live check runs: its client, a helper, and its default transport. */
 export interface Library {
   createClient(options?: ClientOptions): Client;
@@ -205,12 +210,15 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     }
     const outside = hits.filter((h) => h.listing.location && !inBox(pad(area.bbox, 0.01), h.listing.location.lat, h.listing.location.lng));
     if (outside.length > 0) fail('ResponseChanged', `search.${area.id}.coordinates`, `${outside.length} listings outside the area`);
-    const priced = hits.filter((h) => h.listing.price?.total);
+    const priced = hits.filter((h) => h.listing.price);
     if (hits.length > 0 && priced.length / hits.length < thresholds.starting.searchCardsWithPrice) {
       fail('ResponseChanged', `search.${area.id}.price`, `${priced.length} of ${hits.length} cards have a parsed price`);
     }
     const { min, max } = thresholds.ranges.nightlyPriceUsd;
-    const badPrice = hits.filter((h) => h.listing.price?.nightly && (h.listing.price.nightly.amount < min || h.listing.price.nightly.amount > max));
+    const badPrice = hits.filter((h) => {
+      const n = perNight(h);
+      return n !== null && (n < min || n > max);
+    });
     if (badPrice.length > 0) fail('ResponseChanged', `search.${area.id}.priceRange`, `${badPrice.length} nightly prices outside ${min}-${max}`);
   }
 
@@ -249,8 +257,11 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     {
       name: 'nightlyPrice',
       query: { nightlyPrice: { min: 100, max: 110 } },
-      // Card prices include fees; the filter applies before them.
-      card: (h) => !h.listing.price?.nightly || (h.listing.price.nightly.amount >= 80 && h.listing.price.nightly.amount <= 200),
+      // Card totals include listed fees such as resort fees, so the per-night total can sit above the band.
+      card: (h) => {
+        const n = perNight(h);
+        return n === null || (n >= 80 && n <= 200);
+      },
     },
     // Three-bedroom homes are rare in the cheap band, so this filter uses a higher one.
     { name: 'minBedrooms', query: { minBedrooms: 3, nightlyPrice: { min: 250, max: 260 } }, page: (l) => l.bedrooms?.count == null || l.bedrooms.count >= 3 },
@@ -342,7 +353,11 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
   }
   const rates = fillRates(listings);
   if (!blocked) failures.push(...checkFillRates(rates, history, thresholds));
-  for (const n of checkClosedSets(listings, thresholds)) {
+  const prices = [
+    ...[...hitsByArea.values()].flat().flatMap((h) => (h.listing.price ? [h.listing.price] : [])),
+    ...(quotes?.items ?? []).flatMap((r) => (r.ok ? [r.value] : [])),
+  ];
+  for (const n of checkClosedSets(listings, thresholds, prices)) {
     notices.push(n);
     log(`  NOTICE [${n.category}] ${n.check}: ${n.message}`);
     if (n.detail !== undefined) log(`    detail: ${oneLine(n.detail)}`);

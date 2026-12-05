@@ -1,0 +1,96 @@
+/**
+ * Airbnb's StructuredDisplayPrice, which search cards and price quotes share:
+ * a primary line with the displayed (rounded) total and a breakdown of line items.
+ */
+import { asArray, asRecord, asString, parseAmount } from '../json.ts';
+import type { DiscountType, FeeType, LineItem, Money, Price } from '../types.ts';
+
+/**
+ * The displayed total from a price line. A DiscountedDisplayPriceLine has
+ * discountedPrice, a QualifiedDisplayPriceLine has price, and an
+ * OrderedDisplayPriceLine carries them on its orderedComponents.
+ */
+export function lineTotal(line: Record<string, unknown>): number | null {
+  const parts = [line, ...asArray(line['orderedComponents']).map(asRecord)];
+  for (const key of ['discountedPrice', 'price']) {
+    for (const part of parts) {
+      const amount = parseAmount(part[key]);
+      if (amount !== null) return amount;
+    }
+  }
+  return null;
+}
+
+/** Airbnb's wording for each discount, as rawText shows it. */
+const DISCOUNT_TYPES: Record<string, DiscountType> = {
+  'last-minute discount': 'last-minute',
+  'long stay discount': 'long-stay',
+  'weekly stay discount': 'weekly',
+  'early booking discount': 'early-booking',
+  'special offer': 'special-offer',
+};
+
+/** Airbnb's wording for each fee, as rawText shows it. */
+const FEE_TYPES: Record<string, FeeType> = {
+  'resort fee': 'resort',
+};
+
+const NIGHTS = /^(\d+)\s+nights?\s+x\s+(.+)$/i;
+
+/**
+ * One breakdown item, or null for a summary line ("Price after discount") or
+ * an item without a description or amount.
+ */
+export function parseLineItem(raw: unknown, currency: string): LineItem | null {
+  const it = asRecord(raw);
+  // Summary lines repeat a subtotal of the items around them.
+  if (it['__typename'] === 'HighlightExplanationLineItem') return null;
+  const rawText = asString(it['description'])?.trim() ?? null;
+  const amount = parseAmount(it['priceString']);
+  if (rawText === null || amount === null) return null;
+  const money = (n: number): Money => ({ amount: n, currency });
+  const nights = NIGHTS.exec(rawText);
+  if (nights) {
+    const perNight = parseAmount(nights[2]);
+    if (perNight !== null) {
+      const original = parseAmount(it['originalPriceString']);
+      return {
+        rawText,
+        amount: money(amount),
+        type: 'nights',
+        nights: Number(nights[1]),
+        perNight: money(perNight),
+        originalAmount: original === null || original === amount ? null : money(original),
+      };
+    }
+  }
+  const key = rawText.toLowerCase();
+  // Airbnb marks discounts with their own item type, and their amounts are negative.
+  if (amount < 0 || it['__typename'] === 'DiscountedExplanationLineItem') {
+    return { rawText, amount: money(amount), type: 'discount', discountType: DISCOUNT_TYPES[key] ?? null };
+  }
+  if (/\bfee\b/i.test(rawText)) return { rawText, amount: money(amount), type: 'fee', feeType: FEE_TYPES[key] ?? null };
+  return { rawText, amount: money(amount), type: 'other' };
+}
+
+/**
+ * The price, or null when it does not have exactly one nights item. total is
+ * the sum of the items when that rounds to the displayed total, which is in
+ * whole units; otherwise the displayed total.
+ */
+export function parsePrice(raw: unknown, currency: string): Price | null {
+  const sdp = asRecord(raw);
+  const items: LineItem[] = [];
+  for (const group of asArray(asRecord(sdp['explanationData'])['priceDetails'])) {
+    for (const item of asArray(asRecord(group)['items'])) {
+      const parsed = parseLineItem(item, currency);
+      if (parsed) items.push(parsed);
+    }
+  }
+  const nightsItems = items.filter((i): i is Extract<LineItem, { type: 'nights' }> => i.type === 'nights');
+  if (nightsItems.length !== 1) return null;
+  const sum = Math.round(items.reduce((acc, i) => acc + i.amount.amount, 0) * 100) / 100;
+  const displayed = lineTotal(asRecord(sdp['primaryLine']));
+  const total = displayed === null || Math.abs(sum - displayed) < 1 ? sum : displayed;
+  return { total: { amount: total, currency }, nights: nightsItems[0]!.nights, items };
+}

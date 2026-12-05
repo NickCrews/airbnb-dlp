@@ -49,7 +49,7 @@ const { error, incomplete } = await search.outcome();
 | `search` | queries: an area (bounding box or place) plus filters | a `SearchHit`: the query and a listing card |
 | `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, photos |
 | `calendars` | listing ids | nightly availability with check-in, check-out and night rules |
-| `priceQuotes` | stays | the total and its breakdown |
+| `priceQuotes` | stays | the total, nights and typed line items (nights, discounts, fees) |
 | `reviews` | listing ids | review dates, newest first, and Airbnb's total |
 
 Search is complete: each query splits itself by price and by area until no piece hits Airbnb's result cap. Without stay dates, Airbnb prices each listing for a one-week trip, and price filters apply to that price. A `place` is resolved by Airbnb to a map area, so results can include listings near the place but outside its boundary; pass a `bbox` for an exact area.
