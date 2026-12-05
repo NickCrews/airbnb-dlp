@@ -15,7 +15,7 @@
     "scripts/api-snapshot.ts",
     "scripts/build.ts",
     "scripts/release/",
-    "docs/release.md",
+    "docs/",
     "lint/",
     ".oxlintrc.json",
     "tsconfig.json",

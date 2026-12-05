@@ -8,7 +8,7 @@ on:
         description: >-
           Files an issue from an earlier live-check run instead of running the
           live check, e.g. a pull request's run that failed for a reason its
-          change did not cause (AGENTS.md)
+          change did not cause
         type: string
         default: ''
       sustained:
