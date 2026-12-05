@@ -274,6 +274,10 @@ export function parseSearchListing(result: unknown, currency: string): SearchLis
     if (m) {
       nights = Number(m[1]);
       nightly = parseAmount(m[2]);
+      // With a discount (long stay, weekly) the line shows the undiscounted rate, but the
+      // price filter applies to the discounted one: report what the stay actually costs per night.
+      const discounted = parseAmount(line['discountedPrice']);
+      if (discounted !== null && nights > 0) nightly = Math.round((discounted / nights) * 100) / 100;
     } else {
       const q = asString(line['qualifier']);
       const qm = q ? /for\s+(\d+)\s+nights?/i.exec(q) : null;
