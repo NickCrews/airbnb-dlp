@@ -8,19 +8,15 @@ import type { Listing } from '../../src/types.ts';
 import type { Failure, Thresholds } from './contract.ts';
 import { MIN_SAMPLE } from './fill-rates.ts';
 
-/** A hotel room has no short-term-rental registration. */
-export const isHotelRoom = (l: Listing) => l.roomType === 'hotel_room' || l.propertyType === 'hotel';
-
 /** `listings` are the listings sampled in `t.registration.area`. */
 export function checkRegistration(listings: Listing[], t: Thresholds): Failure[] {
   const { area, minShare } = t.registration;
-  const counted = listings.filter((l) => !isHotelRoom(l));
-  if (counted.length < MIN_SAMPLE) return [];
-  const shown = counted.filter((l) => l.registration !== null).length;
-  if (shown / counted.length >= minShare) return [];
+  if (listings.length < MIN_SAMPLE) return [];
+  const shown = listings.filter((l) => l.registration !== null).length;
+  if (shown / listings.length >= minShare) return [];
   return [{
     category: 'ResponseChanged',
     check: `registration.${area}`,
-    message: `${shown} of ${counted.length} listings other than hotel rooms have a registration (minimum share ${minShare})`,
+    message: `${shown} of ${listings.length} listings have a registration (minimum share ${minShare})`,
   }];
 }
