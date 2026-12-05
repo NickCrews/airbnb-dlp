@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { exactTotal } from '../src/products/priceQuote.ts';
+import { parsePrice } from '../src/products/price.ts';
 import { parseReviewCountLabel } from '../src/products/search.ts';
 import { fakeTransport, ok, testClient } from './helpers.ts';
 
-describe('price quote totals', () => {
-  const price = (items: { __typename?: string; priceString: string }[]) => ({
-    explanationData: { priceDetails: [{ items: items.map((i) => ({ description: 'x', ...i })) }] },
+describe('price totals', () => {
+  const price = (displayed: string, items: { __typename?: string; description: string; priceString: string }[]) => ({
+    primaryLine: { price: displayed },
+    explanationData: { priceDetails: [{ items }] },
   });
   it('sums the line items when they round to the displayed total', () => {
-    expect(exactTotal(price([{ priceString: '$374.00' }, { priceString: '-$65.94' }, { __typename: 'HighlightExplanationLineItem', priceString: '$308.06' }]), 309)).toBe(308.06);
+    const p = price('$309', [
+      { description: '2 nights x $187.00', priceString: '$374.00' },
+      { description: 'Special offer', priceString: '-$65.94' },
+      { __typename: 'HighlightExplanationLineItem', description: 'Price after discount', priceString: '$308.06' },
+    ]);
+    expect(parsePrice(p, 'USD')?.total.amount).toBe(308.06);
   });
   it('keeps the displayed total when the lines do not add up to it', () => {
-    expect(exactTotal(price([{ priceString: '$241.00' }, { priceString: '$80.00' }]), 241)).toBe(241);
-    expect(exactTotal({}, 99)).toBe(99);
+    const p = price('$241', [
+      { description: '2 nights x $120.50', priceString: '$241.00' },
+      { description: 'Cleaning fee', priceString: '$80.00' },
+    ]);
+    expect(parsePrice(p, 'USD')?.total.amount).toBe(241);
   });
 });
 

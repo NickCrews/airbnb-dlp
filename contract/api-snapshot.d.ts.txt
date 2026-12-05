@@ -276,14 +276,10 @@ export interface SearchListing {
     reviewCount: number | null;
     badges: string[];
     /**
-     * Without stay dates, Airbnb prices a stay it picks, usually 5 nights. total is that stay's price;
-     * nights and nightly come from the breakdown line, e.g. "5 nights x $187.20".
+     * Without stay dates, Airbnb prices a stay it picks, usually 5 nights. Every card Airbnb returns
+     * has a price; null means its format was not recognised, which the live check reports.
      */
-    price: {
-        total: Money | null;
-        nights: number | null;
-        nightly: Money | null;
-    } | null;
+    price: Price | null;
 }
 export interface Listing {
     id: ListingId;
@@ -360,12 +356,58 @@ export interface Stay {
     checkOut: IsoDate;
     guests?: Guests;
 }
-export interface PriceQuote {
-    /** A stay Airbnb will not quote is a StayUnavailable error, not a quote. */
+/** A stay Airbnb will not quote is a StayUnavailable error, not a quote. */
+export type PriceQuote = Price;
+/** A price as Airbnb displays it, for a search card's stay or a quoted stay. */
+export interface Price {
+    /**
+     * Airbnb's total before taxes: after discounts, including any fees it lists, such as resort fees.
+     * The sum of items' amounts, unless that does not round to the whole-unit total Airbnb displays;
+     * then the displayed total.
+     */
     total: Money;
-    /** Each line as shown, e.g. "5 nights x $120", "Cleaning fee $80". */
-    breakdown: string[];
+    /** From the nights item. */
+    nights: number;
+    /** In Airbnb's order. Summary lines such as "Price after discount" are left out. */
+    items: LineItem[];
 }
+export type LineItem = {
+    /** Airbnb's description of the line, without the amount. */
+    rawText: string;
+    /** Negative for discounts. */
+    amount: Money;
+} & ({
+    /** rawText: "5 nights x $173.80", amount: $869.00 */
+    type: 'nights';
+    nights: number;
+    /** amount / nights, as Airbnb shows it in rawText. */
+    perNight: Money;
+    /**
+     * The line's total before a host's price drop. Null when there was no drop.
+     * rawText: "5 nights x $86.40", amount: $432.00, originalAmount: $532.50
+     */
+    originalAmount: Money | null;
+} | {
+    /** rawText: "Last-minute discount", amount: -$6.45 */
+    type: 'discount';
+    /** Null when Airbnb uses wording the library does not know. */
+    discountType: DiscountType | null;
+} | {
+    /** rawText: "Resort fee", amount: $131.30 */
+    type: 'fee';
+    /** Null when Airbnb uses wording the library does not know. */
+    feeType: FeeType | null;
+} | {
+    /** A positive line the library does not recognise. */
+    type: 'other';
+});
+/**
+ * Airbnb's wording for each: "Last-minute discount", "Long stay discount", "Weekly stay discount",
+ * "Early booking discount", "Special offer".
+ */
+export type DiscountType = 'last-minute' | 'long-stay' | 'weekly' | 'early-booking' | 'special-offer';
+/** Airbnb's wording for each: "Resort fee". */
+export type FeeType = 'resort';
 export interface Reviews {
     id: ListingId;
     /** Airbnb's count of all reviews. */

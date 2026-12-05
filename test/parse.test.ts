@@ -62,7 +62,11 @@ describe('search card', () => {
       rating: 4.96,
       reviewCount: 1050,
       badges: ['GUEST_FAVORITE'],
-      price: { total: { amount: 936, currency: 'USD' }, nights: 5, nightly: { amount: 187.2, currency: 'USD' } },
+      price: {
+        total: { amount: 936, currency: 'USD' },
+        nights: 5,
+        items: [{ rawText: '5 nights x $187.20', amount: { amount: 936, currency: 'USD' }, type: 'nights', nights: 5, perNight: { amount: 187.2, currency: 'USD' }, originalAmount: null }],
+      },
     });
   });
   it('skips results that are not stays', () => expect(parseSearchListing({ __typename: 'Ad' }, 'USD')).toBeNull());

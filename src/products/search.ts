@@ -14,8 +14,9 @@ import { toAirbnbError } from '../call.ts';
 import { dayNumber } from '../dates.ts';
 import { AirbnbError } from '../errors.ts';
 import { ShapeError } from '../parse-errors.ts';
-import { asArray, asNumber, asRecord, asString, dig, isString, parseAmount } from '../json.ts';
+import { asArray, asNumber, asRecord, asString, dig, isString } from '../json.ts';
 import { AMENITIES } from '../reference.ts';
+import { parsePrice } from './price.ts';
 import type { BBox, PropertyGroup, SearchHit, SearchListing, SearchQuery } from '../types.ts';
 
 /** Airbnb's l2PropertyTypeIds for each property group search filters on. */
@@ -258,33 +259,7 @@ export function parseSearchListing(result: unknown, currency: string): SearchLis
   const lng = asNumber(dig(r, 'demandStayListing.location.coordinate.longitude'));
   const { rating, reviewCount: shownCount } = parseRating(r['avgRatingLocalized']);
   const reviewCount = shownCount ?? parseReviewCountLabel(r['avgRatingA11yLabel']);
-  const sdp = asRecord(r['structuredDisplayPrice']);
-  const line = asRecord(sdp['primaryLine']);
-  let price: SearchListing['price'] = null;
-  if (Object.keys(sdp).length > 0) {
-    const totalAmount =
-      parseAmount(line['discountedPrice']) ??
-      parseAmount(line['price']) ??
-      asArray(line['orderedComponents']).map((c) => parseAmount(asRecord(c)['discountedPrice']) ?? parseAmount(asRecord(c)['price'])).find((x) => x !== null) ??
-      null;
-    let nights: number | null = null;
-    let nightly: number | null = null;
-    const first = asString(dig(sdp, 'explanationData.priceDetails.0.items.0.description'));
-    const m = first ? /^(\d+)\s+nights?\s+x\s+(.+)$/i.exec(first) : null;
-    if (m) {
-      nights = Number(m[1]);
-      nightly = parseAmount(m[2]);
-    } else {
-      const q = asString(line['qualifier']);
-      const qm = q ? /for\s+(\d+)\s+nights?/i.exec(q) : null;
-      if (qm) nights = Number(qm[1]);
-    }
-    price = {
-      total: totalAmount === null ? null : { amount: totalAmount, currency },
-      nights,
-      nightly: nightly === null ? null : { amount: nightly, currency },
-    };
-  }
+  const price = parsePrice(r['structuredDisplayPrice'], currency);
   return {
     id,
     name: asString(dig(r, 'demandStayListing.description.name.localizedStringWithTranslationPreference')),
