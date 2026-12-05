@@ -5,7 +5,6 @@
     ".github/",
     "AGENTS.md",
     "CLAUDE.md",
-    ".gemini/",
     "package.json",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",

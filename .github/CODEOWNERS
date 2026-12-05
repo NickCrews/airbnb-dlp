@@ -6,7 +6,6 @@
 /.github/ @NickCrews
 /AGENTS.md @NickCrews
 /CLAUDE.md @NickCrews
-/.gemini/ @NickCrews
 /package.json @NickCrews
 /pnpm-lock.yaml @NickCrews
 /pnpm-workspace.yaml @NickCrews
