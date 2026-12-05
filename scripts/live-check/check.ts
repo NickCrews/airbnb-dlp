@@ -14,6 +14,7 @@ import { type Area, type Failure, type Report, loadContract, sampleEvenly } from
 import { checkFillRates, fillRates } from './fill-rates.ts';
 import { checkRegistration } from './registration.ts';
 import { checkClosedSets } from './closed-sets.ts';
+import { checkAmenities } from './amenities.ts';
 
 /** The parts of a library build the live check runs: its client, a helper, and its default transport. */
 export interface Library {
@@ -110,6 +111,12 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     failures.push(detail === undefined ? { category, check, message } : { category, check, message, detail });
     log(`  FAIL [${category}] ${check}: ${message}`);
     if (detail !== undefined) log(`    detail: ${oneLine(detail)}`);
+  }
+
+  function notice(n: Failure): void {
+    notices.push(n);
+    log(`  NOTICE [${n.category}] ${n.check}: ${n.message}`);
+    if (n.detail !== undefined) log(`    detail: ${oneLine(n.detail)}`);
   }
 
   /**
@@ -342,10 +349,15 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
   }
   const rates = fillRates(listings);
   if (!blocked) failures.push(...checkFillRates(rates, history, thresholds));
-  for (const n of checkClosedSets(listings, thresholds)) {
-    notices.push(n);
-    log(`  NOTICE [${n.category}] ${n.check}: ${n.message}`);
-    if (n.detail !== undefined) log(`    detail: ${oneLine(n.detail)}`);
+  for (const n of checkClosedSets(listings, thresholds)) notice(n);
+
+  // ---------------------------------------------------------------- amenities
+
+  // The filter panel comes with every search response, so this costs no requests.
+  if (!blocked) {
+    const amenities = checkAmenities(transport.recordings());
+    for (const f of amenities.failures) fail(f.category, f.check, f.message, f.detail);
+    for (const n of amenities.notices) notice(n);
   }
 
   // ---------------------------------------------------------------- registration
