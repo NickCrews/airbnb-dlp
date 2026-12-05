@@ -4,7 +4,7 @@ These instructions are the same for a human contributor and for a coding agent. 
 
 ## What the library promises
 
-The public contract is in `contract/` and in the design doc's "Public contract" section: the exported API (`contract/api-snapshot.d.ts.txt`), the live-check thresholds (`contract/thresholds.json`) and the reference areas (`contract/reference-areas.json`). A change that keeps the contract is a patch. Only the maintainer changes the contract.
+The public contract is in `contract/` and in the design doc's "Public contract" section: the exported API (`contract/api-snapshot.d.ts.txt`), the live-check thresholds (`contract/thresholds.json`) and the reference areas (`contract/reference-areas.json`). The doc comments in the API snapshot are part of the contract: a change that makes a field's values differ from what its comment says changes the contract, even when the types and the snapshot stay the same. A change that keeps the contract is a patch. Only the maintainer changes the contract.
 
 ## Commands
 
@@ -81,7 +81,31 @@ If your run passes and the recordings show nothing the code could fix, comment o
 2. If Airbnb changed what it sends or accepts for a product (a new response shape, request or operation), re-record that product's fixtures with `pnpm record <product>` in the same pull request. If the code misread responses that have not changed, leave the fixtures alone: the existing fixtures passing is the proof of the fix. Never re-record only to refresh the data.
 3. Run `pnpm test`, `pnpm typecheck`, `pnpm lint` and `pnpm benchmark --base main`, which runs the live check on your tree and on main. A fix has to work and stay fast: one that passes by running much slower is not a repair.
 4. Before opening the pull request, push your branch and benchmark it on the runners: `gh workflow run benchmark.yml --ref main -f candidate=<your branch>`, then `gh run watch` and `gh run download <run id> -n benchmark-merged`. If it fails the bar, find a faster fix.
-5. Open one pull request whose description says: what broke, what changed upstream (or that nothing did), which fixtures were re-recorded and why, and the benchmark's result: speed ratio, refusals and a link to the run. Its body includes `Closes #<issue>`.
+5. Open one pull request. Its title says what the library does differently, for someone who uses it ("Read the reviews count from the new `reviewsCount` field"), not which check failed. Its body has these sections, each a few sentences at most:
+
+   ```markdown
+   Closes #<issue>
+
+   ## What this changes
+   What the library returns or sends differently after this pull request, and for which inputs, written for
+   someone who uses the library. Name each public field or function whose values change and give one example
+   before and after ("`price.nightly` for a card showing 5 nights x $222, $528 total: was $222, now $105.60").
+   If no returned value changes, such as a new operation hash, say what requests change.
+
+   ## Contract
+   For each public field whose values change, quote its doc comment from `contract/api-snapshot.d.ts.txt`
+   and say why the new values still match it. If they do not, this is not a pull request: hand over (step 3).
+
+   ## Why
+   The failed check, the evidence from the recordings or your own run that shows the cause, and what changed
+   upstream, or that nothing did.
+
+   ## Tests and fixtures
+   Tests added or changed. Fixtures re-recorded and why, or why none were.
+
+   ## Benchmark
+   Speed ratio, refusals and a link to the run.
+   ```
 
 The pull request merges when the required checks pass. One of them, `benchmark`, runs the same five-runner benchmark of your pull request against its base: its live check passes on every runner, it is refused no more often than the base, and it runs at least 0.9 times as fast. When the base itself is broken, as in a drill, it is compared with the weekly benchmark of main instead.
 
@@ -89,7 +113,7 @@ The pull request merges when the required checks pass. One of them, `benchmark`,
 
 When you cannot fix it, comment on the issue with what you found, what you tried and what you think is needed, then add the `needs-maintainer` label. Hand over when:
 
-- the fix needs a path in `contract/protected-paths.json`;
+- the fix needs a path in `contract/protected-paths.json`, or changes what a public field means (see "What the library promises");
 - the fix needs a new or upgraded dependency, such as a newer impit for a newer browser fingerprint;
 - the block persists with a current browser's requests within Airbnb's limit;
 - you tried and the live check still fails.
