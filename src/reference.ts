@@ -40,7 +40,7 @@ export const PROPERTY_TYPES = [
   'yurt',
 ] as const;
 
-/** Airbnb's numeric amenity ids, as its search filter panel uses them. */
+/** Airbnb's numeric id for each Amenity, the values SearchQuery.amenities filters by. */
 export const AMENITIES: Record<string, number> = {
   wifi: 4,
   air_conditioning: 5,

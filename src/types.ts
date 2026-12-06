@@ -247,9 +247,9 @@ export interface Listing {
   id: ListingId;
   location: (LatLng & {
     exact: boolean | null;
-    /** Airbnb's isVerified flag for the location. */
+    /** Whether Airbnb has verified the location. */
     verified: boolean | null;
-    /** The text under the map, e.g. "Anchorage, Alaska, United States". */
+    /** A description of the area, e.g. "Anchorage, Alaska, United States". */
     subtitle: string | null;
   }) | null;
   /** Set only when the host publishes a street address. */
@@ -266,14 +266,14 @@ export interface Listing {
   /** Airbnb's bed count, as it reports it: a bunk bed counts as 2, and 0 can mean the host entered none. */
   beds: number | null;
   /**
-   * Parsed from the page's bedroom line: "2 bedrooms" is 2, "Studio" is 0.
-   * Null when the page has no bedroom line; count is null when the wording is not recognised.
+   * text is Airbnb's wording: "2 bedrooms" has a count of 2, "Studio" 0.
+   * Null when the listing gives no bedroom information; count is null when the wording is not recognised.
    */
   bedrooms: { count: number | null; text: string } | null;
   /**
-   * Parsed from the page's bathroom line: "1.5 shared baths" is { count: 1.5, access: 'shared' },
+   * text is Airbnb's wording: "1.5 shared baths" is { count: 1.5, access: 'shared' },
    * "Half-bath" counts 0.5, "No bathroom" is 0, "Shared bathroom" has a null count. A bare "N baths" is private.
-   * Null when the page has no bathroom line; count and access are null when the wording is not recognised.
+   * Null when the listing gives no bathroom information; count and access are null when the wording is not recognised.
    */
   bathrooms: { count: number | null; access: 'private' | 'dedicated' | 'shared' | null; text: string } | null;
   /** The "Registration Details" text as the host entered it, unparsed. Formats vary by city; some read "Exempt". */
