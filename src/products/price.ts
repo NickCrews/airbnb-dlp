@@ -52,17 +52,9 @@ export function parseLineItem(raw: unknown, currency: string): LineItem | null {
   const nights = NIGHTS.exec(rawText);
   if (nights) {
     const perNight = parseAmount(nights[2]);
-    if (perNight !== null) {
-      const original = parseAmount(it['originalPriceString']);
-      return {
-        rawText,
-        amount: money(amount),
-        type: 'nights',
-        nights: Number(nights[1]),
-        perNight: money(perNight),
-        originalAmount: original === null || original === amount ? null : money(original),
-      };
-    }
+    // A nights line can also carry originalPriceString: Airbnb's average rate for the
+    // listing over the past 60 nights, shown for comparison. It is not part of this price.
+    if (perNight !== null) return { rawText, amount: money(amount), type: 'nights', nights: Number(nights[1]), perNight: money(perNight) };
   }
   const key = rawText.toLowerCase();
   // Airbnb marks discounts with their own item type, and their amounts are negative.

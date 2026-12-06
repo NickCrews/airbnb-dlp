@@ -6,10 +6,16 @@ const item = (description: string, priceString: string, extra: Record<string, un
 
 describe('price line items', () => {
   it('reads a nights line', () => {
-    expect(item('5 nights x $173.80', '$869.00')).toEqual({ rawText: '5 nights x $173.80', amount: usd(869), type: 'nights', nights: 5, perNight: usd(173.8), originalAmount: null });
+    expect(item('5 nights x $173.80', '$869.00')).toEqual({ rawText: '5 nights x $173.80', amount: usd(869), type: 'nights', nights: 5, perNight: usd(173.8) });
   });
-  it('reads a nights line with a host price drop', () => {
-    expect(item('5 nights x $86.40', '$432.00', { __typename: 'DiscountedExplanationLineItem', originalPriceString: '$532.50' })).toMatchObject({ type: 'nights', amount: usd(432), originalAmount: usd(532.5) });
+  it("leaves out Airbnb's comparison rate on a nights line", () => {
+    expect(item('5 nights x $86.40', '$432.00', { __typename: 'DiscountedExplanationLineItem', originalPriceString: '$532.50' })).toEqual({
+      rawText: '5 nights x $86.40',
+      amount: usd(432),
+      type: 'nights',
+      nights: 5,
+      perNight: usd(86.4),
+    });
   });
   it('names each discount Airbnb uses', () => {
     const named = (text: string) => item(text, '-$10.00', { __typename: 'DiscountedExplanationLineItem' });
