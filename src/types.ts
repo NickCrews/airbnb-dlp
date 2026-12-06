@@ -235,9 +235,8 @@ export interface SearchListing {
   reviewCount: number | null;
   badges: string[];
   /**
-   * The price shown on the search card. For a search without dates, Airbnb prices a stay length it
-   * chooses, usually 5 nights; price.nights says how many. Airbnb shows a price on every card, so
-   * null means the library could not read it.
+   * A price quote for this listing. If the search has no date range, Airbnb prices a stay length it
+   * chooses, usually 5 nights; price.nights says how many. Null if the price could not be read.
    */
   price: Price | null;
 }
@@ -318,7 +317,7 @@ export interface Stay {
 
 // ---------------------------------------------------------------- price
 
-/** The price of a stay: the one on a search card, or one from priceQuotes. */
+/** The price of a stay. */
 export interface Price {
   /**
    * What the stay costs before taxes: the sum of the items' amounts, so it includes discounts and
