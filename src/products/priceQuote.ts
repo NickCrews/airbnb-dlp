@@ -49,7 +49,7 @@ export function parsePriceQuote(json: unknown, currency: string): Price {
     throw new AirbnbError('StayUnavailable', reason ?? 'Airbnb gave no price for this stay');
   }
   const parsed = parsePrice(price, currency);
-  if (parsed === null) throw new ShapeError('price has no single nights line');
+  if (parsed === null) throw new ShapeError('price has no single nights line, or its lines do not add up to its total');
   return parsed;
 }
 

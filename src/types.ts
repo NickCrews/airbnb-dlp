@@ -236,8 +236,9 @@ export interface SearchListing {
   reviewCount: number | null;
   badges: string[];
   /**
-   * Without stay dates, Airbnb prices a stay it picks, usually 5 nights. Every card Airbnb returns
-   * has a price; null means its format was not recognised, which the live check reports.
+   * The price shown on the search card. For a search without dates, Airbnb prices a stay length it
+   * chooses, usually 5 nights; price.nights says how many. Airbnb shows a price on every card, so
+   * null means the library could not read it.
    */
   price: Price | null;
 }
@@ -318,12 +319,11 @@ export interface Stay {
 
 // ---------------------------------------------------------------- price
 
-/** A price as Airbnb displays it, for a search card's stay or a quoted stay. */
+/** The price of a stay: the one on a search card, or one from priceQuotes. */
 export interface Price {
   /**
-   * Airbnb's total before taxes: after discounts, including any fees it lists, such as resort fees.
-   * The sum of items' amounts, unless that does not round to the whole-unit total Airbnb displays;
-   * then the displayed total.
+   * What the stay costs before taxes: the sum of the items' amounts, so it includes discounts and
+   * any fees Airbnb lists separately, such as resort fees.
    */
   total: Money;
   /** From the nights item. */
@@ -333,7 +333,7 @@ export interface Price {
 }
 
 export type LineItem = {
-  /** Airbnb's description of the line, without the amount. */
+  /** Airbnb's description of the line, without the amount, e.g. "5 nights x $173.80" or "Resort fee". */
   rawText: string;
   /** Negative for discounts. */
   amount: Money;

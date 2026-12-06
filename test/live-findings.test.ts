@@ -16,12 +16,12 @@ describe('price totals', () => {
     ]);
     expect(parsePrice(p, 'USD')?.total.amount).toBe(308.06);
   });
-  it('keeps the displayed total when the lines do not add up to it', () => {
+  it('treats a price whose lines do not add up to the displayed total as unreadable', () => {
     const p = price('$241', [
       { description: '2 nights x $120.50', priceString: '$241.00' },
       { description: 'Cleaning fee', priceString: '$80.00' },
     ]);
-    expect(parsePrice(p, 'USD')?.total.amount).toBe(241);
+    expect(parsePrice(p, 'USD')).toBeNull();
   });
 });
 
