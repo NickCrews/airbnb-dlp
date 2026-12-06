@@ -4,7 +4,7 @@ import { AirbnbError } from '../errors.ts';
 import { ShapeError } from '../parse-errors.ts';
 import { asRecord, asString, isRecord } from '../json.ts';
 import { parsePrice } from './price.ts';
-import type { PriceQuote, Stay } from '../types.ts';
+import type { Price, Stay } from '../types.ts';
 
 export function priceQuoteVariables(stay: Stay): Record<string, unknown> {
   const dates = { startDate: stay.checkIn, endDate: stay.checkOut };
@@ -39,7 +39,7 @@ export function priceQuoteVariables(stay: Stay): Record<string, unknown> {
   };
 }
 
-export function parsePriceQuote(json: unknown, currency: string): PriceQuote {
+export function parsePriceQuote(json: unknown, currency: string): Price {
   const bookIt = asRecord(asRecord(asRecord(json)['data'])['node'])['pdpPresentation'];
   const section = asRecord(bookIt)['bookIt'];
   if (!isRecord(section)) throw new ShapeError('price quote response has no pdpPresentation.bookIt');
@@ -53,7 +53,7 @@ export function parsePriceQuote(json: unknown, currency: string): PriceQuote {
   return parsed;
 }
 
-export async function fetchPriceQuote(call: Call, stay: Stay): Promise<PriceQuote> {
+export async function fetchPriceQuote(call: Call, stay: Stay): Promise<Price> {
   const { json, result } = await graphql(call, 'StaysPdpBookItQuery', priceQuoteVariables(stay));
   try {
     return parsePriceQuote(json, call.ctx.currency);

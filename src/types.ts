@@ -129,7 +129,8 @@ export interface Client {
   search(queries: Inputs<SearchQuery>, options?: CallOptions): Batch<SearchQuery, SearchHit>;
   listings(ids: Inputs<ListingId>, options?: CallOptions): Batch<ListingId, Result<ListingId, Listing>>;
   calendars(ids: Inputs<ListingId>, options?: CalendarOptions): Batch<ListingId, Result<ListingId, Calendar>>;
-  priceQuotes(stays: Inputs<Stay>, options?: CallOptions): Batch<Stay, Result<Stay, PriceQuote>>;
+  /** A stay Airbnb will not quote is a StayUnavailable error, not a price. */
+  priceQuotes(stays: Inputs<Stay>, options?: CallOptions): Batch<Stay, Result<Stay, Price>>;
   reviews(ids: Inputs<ListingId>, options?: ReviewsOptions): Batch<ListingId, Result<ListingId, Reviews>>;
 }
 
@@ -314,9 +315,6 @@ export interface Stay {
   checkOut: IsoDate;
   guests?: Guests;
 }
-
-/** A stay Airbnb will not quote is a StayUnavailable error, not a quote. */
-export type PriceQuote = Price;
 
 // ---------------------------------------------------------------- price
 
