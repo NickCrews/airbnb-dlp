@@ -65,7 +65,7 @@ describe('priceQuotes', () => {
                 structuredDisplayPrice: {
                   primaryLine: {
                     __typename: 'OrderedDisplayPriceLine',
-                    orderedComponents: [{ leadingContent: 'From' }, { originalPrice: '$300' }, { discountedPrice: '$241' }, { qualifier: 'for 2 nights' }],
+                    orderedComponents: [{ leadingContent: 'From' }, { originalPrice: '$400' }, { discountedPrice: '$321' }, { qualifier: 'for 2 nights' }],
                   },
                   explanationData: {
                     priceDetails: [{ items: [{ description: '2 nights x $120.50', priceString: '$241.00' }, { description: 'Cleaning fee', priceString: '$80.00' }] }],
@@ -79,7 +79,7 @@ describe('priceQuotes', () => {
     );
     const { items } = await testClient(t).priceQuotes([stay]).all();
     expect(items[0]!.ok && items[0]!.value).toEqual({
-      total: { amount: 241, currency: 'USD' },
+      total: { amount: 321, currency: 'USD' },
       nights: 2,
       items: [
         { rawText: '2 nights x $120.50', amount: usd(241), type: 'nights', nights: 2, perNight: usd(120.5), originalAmount: null },

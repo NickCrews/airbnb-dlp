@@ -74,9 +74,10 @@ export function parseLineItem(raw: unknown, currency: string): LineItem | null {
 }
 
 /**
- * The price, or null when it does not have exactly one nights item. total is
- * the sum of the items when that rounds to the displayed total, which is in
- * whole units; otherwise the displayed total.
+ * The price, or null when it cannot be read: it does not have exactly one
+ * nights item, or its items do not add up to the total Airbnb displays.
+ * Airbnb rounds the displayed total up to whole units, so a sum within one
+ * unit of it adds up.
  */
 export function parsePrice(raw: unknown, currency: string): Price | null {
   const sdp = asRecord(raw);
@@ -91,6 +92,6 @@ export function parsePrice(raw: unknown, currency: string): Price | null {
   if (nightsItems.length !== 1) return null;
   const sum = Math.round(items.reduce((acc, i) => acc + i.amount.amount, 0) * 100) / 100;
   const displayed = lineTotal(asRecord(sdp['primaryLine']));
-  const total = displayed === null || Math.abs(sum - displayed) < 1 ? sum : displayed;
-  return { total: { amount: total, currency }, nights: nightsItems[0]!.nights, items };
+  if (displayed !== null && Math.abs(sum - displayed) >= 1) return null;
+  return { total: { amount: sum, currency }, nights: nightsItems[0]!.nights, items };
 }
