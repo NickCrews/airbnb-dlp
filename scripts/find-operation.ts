@@ -8,9 +8,10 @@
  * transport) for its asyncRequire bundle, which lists every chunk, then
  * fetches the chunks whose paths best match the operation's name from the
  * static CDN and searches them for
- * `name:'<Operation>',type:'query',operationId:'<hash>'`. When none of those
- * has it, it searches the shared chunks, whose names are hashes, too: about
- * 500 files from the CDN, eight at a time, stopping at the first match.
+ * `name:'<Operation>',type:'query',operationId:'<hash>'`, in single or double
+ * quotes. When none of those has it, it searches the shared chunks, whose
+ * names are hashes, too: about 500 files from the CDN, eight at a time,
+ * stopping at the first match.
  *
  * Prints the hash and the chunk it came from, or the closest names found.
  * Exit code 1 when the operation is not found.
@@ -24,7 +25,8 @@ const i = rest.indexOf('--max-chunks');
 const maxChunks = i >= 0 ? Number(rest[i + 1]) : 200;
 
 const CDN = 'https://a0.muscache.com/airbnb/static/packages/web/';
-const OPERATION_RE = /name:'([A-Za-z0-9_]+)',type:'(query|mutation)',operationId:'([0-9a-f]{64})'/g;
+/** An operation's definition; a chunk quotes its strings with ' or ". */
+const OPERATION_RE = /name:(['"])([A-Za-z0-9_]+)\1,type:\1(query|mutation)\1,operationId:\1([0-9a-f]{64})\1/g;
 
 async function cdn(url: string): Promise<string> {
   const response = await fetch(url);
@@ -80,7 +82,7 @@ async function search(path: string): Promise<void> {
     console.log(`  skipped ${path}: ${String(error)}`);
     return;
   }
-  for (const [, name, type, hash] of text.matchAll(OPERATION_RE)) {
+  for (const [, , name, type, hash] of text.matchAll(OPERATION_RE)) {
     if (name === operation) {
       console.log(`\n${operation} (${type}): ${hash}\n  in ${CDN}${path}`);
       process.exit(0);
