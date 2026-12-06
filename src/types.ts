@@ -129,7 +129,6 @@ export interface Client {
   search(queries: Inputs<SearchQuery>, options?: CallOptions): Batch<SearchQuery, SearchHit>;
   listings(ids: Inputs<ListingId>, options?: CallOptions): Batch<ListingId, Result<ListingId, Listing>>;
   calendars(ids: Inputs<ListingId>, options?: CalendarOptions): Batch<ListingId, Result<ListingId, Calendar>>;
-  /** A stay Airbnb will not quote is a StayUnavailable error, not a price. */
   priceQuotes(stays: Inputs<Stay>, options?: CallOptions): Batch<Stay, Result<Stay, Price>>;
   reviews(ids: Inputs<ListingId>, options?: ReviewsOptions): Batch<ListingId, Result<ListingId, Reviews>>;
 }
@@ -344,11 +343,6 @@ export type LineItem = {
       nights: number;
       /** amount / nights, as Airbnb shows it in rawText. */
       perNight: Money;
-      /**
-       * The line's total before a host's price drop. Null when there was no drop.
-       * rawText: "5 nights x $86.40", amount: $432.00, originalAmount: $532.50
-       */
-      originalAmount: Money | null;
     }
   | {
       /** rawText: "Last-minute discount", amount: -$6.45 */

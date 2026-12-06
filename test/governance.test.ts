@@ -190,7 +190,7 @@ describe('closed sets', () => {
         total: usd(100),
         nights: 1,
         items: [
-          { rawText: '1 night x $120.00', amount: usd(120), type: 'nights' as const, nights: 1, perNight: usd(120), originalAmount: null },
+          { rawText: '1 night x $120.00', amount: usd(120), type: 'nights' as const, nights: 1, perNight: usd(120) },
           { rawText: 'Holiday deal', amount: usd(-10), type: 'discount' as const, discountType: null },
           { rawText: 'Holiday deal', amount: usd(-10), type: 'discount' as const, discountType: null },
           { rawText: 'Long stay discount', amount: usd(-5), type: 'discount' as const, discountType: 'long-stay' as const },

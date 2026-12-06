@@ -82,7 +82,7 @@ describe('priceQuotes', () => {
       total: { amount: 321, currency: 'USD' },
       nights: 2,
       items: [
-        { rawText: '2 nights x $120.50', amount: usd(241), type: 'nights', nights: 2, perNight: usd(120.5), originalAmount: null },
+        { rawText: '2 nights x $120.50', amount: usd(241), type: 'nights', nights: 2, perNight: usd(120.5) },
         { rawText: 'Cleaning fee', amount: usd(80), type: 'fee', feeType: null },
       ],
     });
