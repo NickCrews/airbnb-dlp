@@ -14,6 +14,7 @@ import { type Area, type Failure, type Report, loadContract, sampleEvenly } from
 import { checkFillRates, fillRates } from './fill-rates.ts';
 import { checkRegistration } from './registration.ts';
 import { checkClosedSets } from './closed-sets.ts';
+import { checkPricesAddUp } from './prices.ts';
 
 /** A card's total per night, or null when it has no price. */
 function perNight(h: SearchHit): number | null {
@@ -422,6 +423,10 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
   }
   /** A block in the checks, not in the sustained stage, which runs after them all. */
   const checksBlocked = blocked;
+  // ---------------------------------------------------------------- prices
+
+  for (const f of checkPricesAddUp(transport.recordings())) fail(f.category, f.check, f.message, f.detail);
+
   if (sustained) {
     if (blocked) log('sustained: skipped, the run is blocked');
     else await sustainedLoad();
