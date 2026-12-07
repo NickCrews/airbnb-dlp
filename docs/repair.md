@@ -60,7 +60,7 @@ You may edit the paths `.github/CODEOWNERS` lists without an owner: `src/impleme
 
 You must not:
 
-- edit any other path in a pull request meant to merge. That includes the public API (the modules directly in `src/`), the tests in `src/test/`, the tooling tests in `test/`, `contract/`, `docs/`, `scripts/` (the live check among them), the failure classifier, CI workflows, CODEOWNERS, agent configuration such as `.claude/` or `AGENTS.md`, `package.json` and the lockfile (so no new dependencies). A hand-over draft may propose such a change;
+- edit any other path in a pull request meant to merge. That includes the public API (the modules directly in `src/`), the tests in `src/test/`, the tooling tests in `test/`, `docs/`, `scripts/` (the live check and its contract among them), the failure classifier, CI workflows, CODEOWNERS, agent configuration such as `.claude/` or `AGENTS.md`, `package.json` and the lockfile (so no new dependencies). A hand-over draft may propose such a change;
 - set the default request rate or concurrency above what Airbnb allows, or keep sending after a 429 or a `Retry-After` it has not waited out;
 - add a proxy, rotate IP addresses, or solve or bypass a challenge. A client Airbnb refuses on purpose is the maintainer's decision;
 - send headers or a fingerprint that a current browser would not send;

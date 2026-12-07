@@ -1,5 +1,6 @@
 import type { Listing, PropertyType } from '../../src/types.ts';
-import type { Failure, FillRates, Report, Thresholds } from './contract.ts';
+import type { Thresholds } from '../contract.ts';
+import type { Failure, FillRates, Report } from './report.ts';
 
 /** Below this many listings a fill rate says too little to judge, so it is left out. */
 export const MIN_SAMPLE = 5;

@@ -5,12 +5,13 @@ import { checkFillRates, fillRates } from '../scripts/live-check/fill-rates.ts';
 import { checkClosedSets } from '../scripts/live-check/closed-sets.ts';
 import { checkRegistration } from '../scripts/live-check/registration.ts';
 import type { Listing } from '../src/types.ts';
-import { loadContract, type Report } from '../scripts/live-check/contract.ts';
+import { THRESHOLDS } from '../scripts/contract.ts';
+import type { Report } from '../scripts/live-check/report.ts';
 
 describe('path allowlist', () => {
   const rules = codeownersRules();
   it.each([
-    'contract/thresholds.json',
+    'scripts/contract.ts',
     '.github/workflows/ci.yml',
     '.github/CODEOWNERS',
     'AGENTS.md',
@@ -127,21 +128,20 @@ describe('notice issues', () => {
 });
 
 describe('fill rates', () => {
-  const { thresholds } = loadContract();
   it('uses starting thresholds before a baseline exists', () => {
-    const failures = checkFillRates({ location: 0.5, host: 0.95 }, [], thresholds);
+    const failures = checkFillRates({ location: 0.5, host: 0.95 }, [], THRESHOLDS);
     expect(failures.map((f) => f.check)).toEqual(['fill.location']);
   });
   it('compares with the rolling baseline once a day of runs exists', () => {
     const now = Date.parse('2026-11-26T12:00:00Z');
     const past = Array.from({ length: 6 }, (_, i) => ({ ...report(new Date(now - i * 4 * 3_600_000).toISOString(), []), fillRates: { beds: 0.6 } }));
-    expect(checkFillRates({ beds: 0.5 }, past, thresholds, now)).toEqual([]);
-    expect(checkFillRates({ beds: 0.3 }, past, thresholds, now)).toHaveLength(1);
+    expect(checkFillRates({ beds: 0.5 }, past, THRESHOLDS, now)).toEqual([]);
+    expect(checkFillRates({ beds: 0.3 }, past, THRESHOLDS, now)).toHaveLength(1);
   });
   it('keeps the starting threshold for a field the baseline has no values for', () => {
     const now = Date.parse('2026-11-26T12:00:00Z');
     const past = Array.from({ length: 6 }, (_, i) => ({ ...report(new Date(now - i * 4 * 3_600_000).toISOString(), []), fillRates: { beds: 0.6 } }));
-    const failures = checkFillRates({ beds: 0.6, locationSubtitle: 0.5, locationVerified: 0.95 }, past, thresholds, now);
+    const failures = checkFillRates({ beds: 0.6, locationSubtitle: 0.5, locationVerified: 0.95 }, past, THRESHOLDS, now);
     expect(failures.map((f) => f.check)).toEqual(['fill.locationSubtitle']);
     expect(failures[0]!.message).toContain('starting threshold');
   });
@@ -162,8 +162,7 @@ describe('fill rates', () => {
 });
 
 describe('registration', () => {
-  const { thresholds } = loadContract();
-  const { area } = thresholds.registration;
+  const { area } = THRESHOLDS.registration;
   const home = (id: string, registration: string | null) =>
     ({ id, roomType: 'entire_home', propertyType: 'house', registration, photoUrls: [] }) as unknown as Listing;
   const homes = (shown: number, missing: number) => [
@@ -171,26 +170,25 @@ describe('registration', () => {
     ...Array.from({ length: missing }, (_, i) => home(`m${i}`, null)),
   ];
   it('passes at the minimum share', () => {
-    expect(checkRegistration(homes(4, 4), thresholds)).toEqual([]);
+    expect(checkRegistration(homes(4, 4), THRESHOLDS)).toEqual([]);
   });
   it('fails below the minimum share', () => {
-    const failures = checkRegistration(homes(1, 7), thresholds);
+    const failures = checkRegistration(homes(1, 7), THRESHOLDS);
     expect(failures.map((f) => f.check)).toEqual([`registration.${area}`]);
     expect(failures[0]!.message).toContain('1 of 8');
   });
   it('counts hotel rooms like any other listing', () => {
     const hotel = (id: string) => ({ id, roomType: 'hotel_room', propertyType: 'hotel', registration: null, photoUrls: [] }) as unknown as Listing;
-    const failures = checkRegistration([...homes(3, 2), hotel('h1'), hotel('h2')], thresholds);
+    const failures = checkRegistration([...homes(3, 2), hotel('h1'), hotel('h2')], THRESHOLDS);
     expect(failures.map((f) => f.check)).toEqual([`registration.${area}`]);
     expect(failures[0]!.message).toContain('3 of 7');
   });
   it('says nothing about too few listings', () => {
-    expect(checkRegistration(homes(0, 4), thresholds)).toEqual([]);
+    expect(checkRegistration(homes(0, 4), THRESHOLDS)).toEqual([]);
   });
 });
 
 describe('closed sets', () => {
-  const { thresholds } = loadContract();
   const listing = (over: Partial<Listing>): Listing => ({
     id: '1',
     location: null,
@@ -214,7 +212,7 @@ describe('closed sets', () => {
       listing({ roomType: null, roomTypeText: null, propertyType: null, propertyTypeText: null, bedrooms: null, bathrooms: null }),
       listing({ bathrooms: { count: null, access: 'shared', text: 'Shared bathroom' } }),
     ];
-    expect(checkClosedSets(listings, thresholds)).toEqual([]);
+    expect(checkClosedSets(listings, THRESHOLDS)).toEqual([]);
   });
   it('fails on a value Airbnb sends that the library maps to null, keeping the value out of the message', () => {
     const listings = [
@@ -224,7 +222,7 @@ describe('closed sets', () => {
       listing({ bathrooms: { count: null, access: null, text: '1 ensuite bath' } }),
       listing({ bedrooms: { count: null, text: 'Loft' } }),
     ];
-    const failures = checkClosedSets(listings, thresholds);
+    const failures = checkClosedSets(listings, THRESHOLDS);
     expect(failures.map((f) => f.check)).toEqual(['values.roomType', 'values.propertyType', 'values.bedrooms', 'values.bathrooms']);
     expect(failures[0]!.message).toContain('2 of 5');
     expect(failures[0]!.message).not.toContain('Cave');
@@ -244,7 +242,7 @@ describe('closed sets', () => {
         ],
       },
     ];
-    const failures = checkClosedSets([], thresholds, prices);
+    const failures = checkClosedSets([], THRESHOLDS, prices);
     expect(failures.map((f) => f.check)).toEqual(['values.discountType']);
     expect(failures[0]!.message).toContain('2 of 4 price line items');
     expect(failures[0]!.detail).toBe('"Holiday deal" x2');

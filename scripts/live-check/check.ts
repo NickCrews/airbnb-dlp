@@ -10,7 +10,8 @@ import { recordingTransport, type Recording } from '../../src/testing/index.ts';
 import type { BBox, Calendar, Client, ClientOptions, Listing, Outcome, PropertyType, Result, SearchHit, SearchQuery, Stay, TraceEvent, Transport } from '../../src/types.ts';
 import { inBox } from '../../src/implementation/products/search.ts';
 import { safeToday, addDays } from '../../src/dates.ts';
-import { type Area, type Failure, type Report, loadContract, sampleEvenly } from './contract.ts';
+import { AREAS, type Area, THRESHOLDS } from '../contract.ts';
+import { type Failure, type Report, sampleEvenly } from './report.ts';
 import { checkFillRates, fillRates } from './fill-rates.ts';
 import { checkRegistration } from './registration.ts';
 import { checkClosedSets } from './closed-sets.ts';
@@ -33,7 +34,7 @@ export interface LiveCheckOptions {
   lib: Library;
   /** The pull-request set: one area, fewer samples. */
   small: boolean;
-  /** Also run the sustained-load stage (thresholds.sustained) at the end. */
+  /** Also run the sustained-load stage (THRESHOLDS.sustained) at the end. */
   sustained?: boolean;
   /** Reports from earlier runs, for fill-rate baselines. */
   history: Report[];
@@ -51,15 +52,14 @@ export interface LiveCheckResult {
 
 export async function liveCheck({ lib, small, sustained = false, history, trace, print = console.log }: LiveCheckOptions): Promise<LiveCheckResult> {
   const { bookableStays, createClient, impitTransport } = lib;
-  const { areas: allAreas, thresholds } = loadContract();
   /** Everything the run prints, also written to log.txt so the issue it files can quote it. */
   const logLines: string[] = [];
   function log(line = ''): void {
     print(line);
     logLines.push(line);
   }
-  const areas = small ? allAreas.filter((a) => a.kind === 'rural').slice(0, 1) : allAreas;
-  const perArea = small ? 4 : thresholds.sampleListingsPerArea;
+  const areas = small ? AREAS.filter((a) => a.kind === 'rural').slice(0, 1) : AREAS;
+  const perArea = small ? 4 : THRESHOLDS.sampleListingsPerArea;
 
   /**
    * Error text can quote Airbnb's responses, so the log keeps it to one short
@@ -109,8 +109,8 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     limit: number;
     used: number;
   }
-  const checksBudget: Budget = { limit: thresholds.requestBudget, used: 0 };
-  const sustainedBudget: Budget = { limit: thresholds.sustained.requestBudget, used: 0 };
+  const checksBudget: Budget = { limit: THRESHOLDS.requestBudget, used: 0 };
+  const sustainedBudget: Budget = { limit: THRESHOLDS.sustained.requestBudget, used: 0 };
   let blocked: AirbnbError | null = null;
 
   function fail(category: ErrorCategory, check: string, message: string, detail?: string): void {
@@ -219,10 +219,10 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     const outside = hits.filter((h) => h.listing.location && !inBox(pad(area.bbox, 0.01), h.listing.location.lat, h.listing.location.lng));
     if (outside.length > 0) fail('ResponseChanged', `search.${area.id}.coordinates`, `${outside.length} listings outside the area`);
     const priced = hits.filter((h) => h.listing.price);
-    if (hits.length > 0 && priced.length / hits.length < thresholds.starting.searchCardsWithPrice) {
+    if (hits.length > 0 && priced.length / hits.length < THRESHOLDS.starting.searchCardsWithPrice) {
       fail('ResponseChanged', `search.${area.id}.price`, `${priced.length} of ${hits.length} cards have a parsed price`);
     }
-    const { min, max } = thresholds.ranges.nightlyPriceUsd;
+    const { min, max } = THRESHOLDS.ranges.nightlyPriceUsd;
     const badPrice = hits.filter((h) => {
       const n = perNight(h);
       return n !== null && (n < min || n > max);
@@ -235,7 +235,7 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
   {
     const hits = hitsByArea.get(fullArea.id) ?? [];
     const found = new Set(hits.map((h) => h.listing.id));
-    const centres = sampleEvenly(hits.filter((h) => h.listing.location), small ? 1 : thresholds.coverage.auditBoxes);
+    const centres = sampleEvenly(hits.filter((h) => h.listing.location), small ? 1 : THRESHOLDS.coverage.auditBoxes);
     let seen = 0;
     let missed = 0;
     for (const centre of centres) {
@@ -249,7 +249,7 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
         if (!found.has(hit.listing.id)) missed++;
       }
     }
-    if (seen > 0 && missed / seen > thresholds.coverage.maxMissShare) {
+    if (seen > 0 && missed / seen > THRESHOLDS.coverage.maxMissShare) {
       fail('ResponseChanged', 'search.coverage', `${missed} of ${seen} listings in audit boxes were missed by the full search`);
     }
   }
@@ -258,7 +258,7 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
 
   /** Each filter whose effect the library can read back from search cards or listing pages. */
   // The whole dense area in a narrow price band: enough listings for every filter, few enough to fit on a page or two.
-  const filterArea = allAreas.find((a) => a.kind === 'dense') ?? allAreas[0]!;
+  const filterArea = AREAS.find((a) => a.kind === 'dense') ?? AREAS[0]!;
   const filterBox = filterArea.bbox;
   const FILTER_BAND = { min: 100, max: 105 };
   const FILTERS: { name: string; query: Partial<SearchQuery>; card?: (h: SearchHit) => boolean; page?: (l: Listing) => boolean }[] = [
@@ -305,13 +305,13 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     const result = await run(`listings.${area.id}`, ALLOWANCE.listings, (maxRequests) => client.listings(ids, { maxRequests }));
     if (result) listingResults.push(...result.items);
   }
-  successShare('listings', listingResults, thresholds.fetchSuccessShare.listings);
+  successShare('listings', listingResults, THRESHOLDS.fetchSuccessShare.listings);
 
   const twoPerArea = [...sampled.values()].flatMap((ids) => ids.slice(0, small ? 1 : 2));
   const calendars = await run('calendars', ALLOWANCE.calendars, (maxRequests) => client.calendars(twoPerArea, { maxRequests }));
   if (calendars) {
-    successShare('calendars', calendars.items, thresholds.fetchSuccessShare.calendars);
-    const last = addDays(today, thresholds.ranges.calendarMonths * 31 + 2);
+    successShare('calendars', calendars.items, THRESHOLDS.fetchSuccessShare.calendars);
+    const last = addDays(today, THRESHOLDS.ranges.calendarMonths * 31 + 2);
     for (const r of calendars.items) {
       if (!r.ok) continue;
       const bad = r.value.days.filter((d) => d.date < today || d.date > last);
@@ -328,8 +328,8 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
   }
   const quotes = await run('priceQuotes', ALLOWANCE.priceQuotes, (maxRequests) => client.priceQuotes(stays, { maxRequests }));
   if (quotes) {
-    successShare('priceQuotes', quotes.items, thresholds.fetchSuccessShare.priceQuotes);
-    const { min, max } = thresholds.ranges.nightlyPriceUsd;
+    successShare('priceQuotes', quotes.items, THRESHOLDS.fetchSuccessShare.priceQuotes);
+    const { min, max } = THRESHOLDS.ranges.nightlyPriceUsd;
     for (const r of quotes.items) {
       if (!r.ok) continue;
       const nights = (Date.parse(r.input.checkOut) - Date.parse(r.input.checkIn)) / 86_400_000;
@@ -340,7 +340,7 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
 
   const reviews = await run('reviews', ALLOWANCE.reviews, (maxRequests) => client.reviews(twoPerArea, { limit: 24, maxRequests }));
   if (reviews) {
-    successShare('reviews', reviews.items, thresholds.fetchSuccessShare.reviews);
+    successShare('reviews', reviews.items, THRESHOLDS.fetchSuccessShare.reviews);
     const now = Date.now();
     for (const r of reviews.items) {
       if (!r.ok) continue;
@@ -360,12 +360,12 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
     if (outside.length > 0) fail('ResponseChanged', `listings.${area.id}.coordinates`, `${outside.length} listing pages place the listing outside the area`);
   }
   const rates = fillRates(listings);
-  if (!blocked) failures.push(...checkFillRates(rates, history, thresholds));
+  if (!blocked) failures.push(...checkFillRates(rates, history, THRESHOLDS));
   const prices = [
     ...[...hitsByArea.values()].flat().flatMap((h) => (h.listing.price ? [h.listing.price] : [])),
     ...(quotes?.items ?? []).flatMap((r) => (r.ok ? [r.value] : [])),
   ];
-  for (const n of checkClosedSets(listings, thresholds, prices)) notice(n);
+  for (const n of checkClosedSets(listings, THRESHOLDS, prices)) notice(n);
 
   // ---------------------------------------------------------------- amenities
 
@@ -378,10 +378,10 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
 
   // ---------------------------------------------------------------- registration
 
-  const registrationArea = areas.find((a) => a.id === thresholds.registration.area);
+  const registrationArea = areas.find((a) => a.id === THRESHOLDS.registration.area);
   if (registrationArea && !blocked) {
     const ids = new Set(sampled.get(registrationArea));
-    failures.push(...checkRegistration(listings.filter((l) => ids.has(l.id)), thresholds));
+    failures.push(...checkRegistration(listings.filter((l) => ids.has(l.id)), THRESHOLDS));
   }
 
   // ---------------------------------------------------------------- sustained load
@@ -396,8 +396,8 @@ export async function liveCheck({ lib, small, sustained = false, history, trace,
    */
   const sustainedRecordings: Recording[] = [];
   async function sustainedLoad(): Promise<void> {
-    const bar = thresholds.sustained;
-    const area = allAreas.find((a) => a.id === bar.area);
+    const bar = THRESHOLDS.sustained;
+    const area = AREAS.find((a) => a.id === bar.area);
     if (!area) {
       fail('Unknown', 'sustained', `no reference area ${bar.area}`);
       return;

@@ -16,7 +16,7 @@ Fixtures in `fixtures/<product>/<area>.json.gz` are complete exchanges recorded 
 
 ## Live check
 
-`pnpm live-check` runs the library against airbnb.com in the reference areas and checks the results against `contract/thresholds.json`. It runs on a schedule every four hours and on every pull request (`live-check (node)` is a required check). A scheduled run that fails opens an issue for the repair agent; see [autorepair.md](autorepair.md).
+`pnpm live-check` runs the library against airbnb.com in the reference areas and checks the results against `THRESHOLDS` in `scripts/contract.ts`. It runs on a schedule every four hours and on every pull request (`live-check (node)` is a required check). A scheduled run that fails opens an issue for the repair agent; see [autorepair.md](autorepair.md).
 
 `--small` is the short run, about 55 requests. A pull request that changes `src/` runs `--small --sustained` on Node, so a change's pace is measured against Airbnb before it merges. `--sustained` adds a default client's batch of 500 listings and 500 calendars, past the volume where Airbnb refuses an IP address that goes too fast.
 
@@ -29,7 +29,7 @@ Some findings are notices rather than failures: the library still works, but som
 The benchmark runs the live check, so "works" means the same thing in both: an implementation completes when its live check passes. It adds what the client's trace shows: wall time, requests, refusals, retries, latency and bytes, in total and per product.
 
 - Locally: `pnpm benchmark` measures this working tree, uncommitted changes included. `--base main` (or any git ref or directory) also measures the base on the same machine and reports a speed ratio: base time / candidate time, so above 1 is faster. Results go to `.benchmark/`: `benchmark.json`, `summary.md`, and each side's trace (`<side>.trace.ndjson`), log and report.
-- On several IP addresses: push a branch, then `gh workflow run benchmark.yml --ref main -f candidate=<branch, SHA or PR number>`. Five runners each run `pnpm benchmark --base main` and a last job merges them and applies `contract/benchmark.json`. Read the result with `gh run download <run id> -n benchmark-merged`.
+- On several IP addresses: push a branch, then `gh workflow run benchmark.yml --ref main -f candidate=<branch, SHA or PR number>`. Five runners each run `pnpm benchmark --base main` and a last job merges them and applies `BENCHMARK` from `scripts/contract.ts`. Read the result with `gh run download <run id> -n benchmark-merged`.
 - Pacing: `--sustained` (on the runners, `-f sustained=true`) adds the live check's sustained-load stage to each side. A pull request that changes `src/implementation/scheduler.ts`, `src/implementation/call.ts`, `src/implementation/client.ts` or `src/implementation/transport/` gets it on the runners without asking.
 
 Iterate locally; benchmark on the runners once a change looks right. One run on one machine shows whether something works, not whether it is stable. Every pull request into `main` runs the five-runner benchmark as the required `benchmark` check.

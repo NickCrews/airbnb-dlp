@@ -8,7 +8,7 @@
 import { AMENITY_IDS } from '../../src/implementation/products/search.ts';
 import { asArray, asString, isRecord, objects } from '../../src/implementation/json.ts';
 import type { Recording } from '../../src/testing/index.ts';
-import type { Failure } from './contract.ts';
+import type { Failure } from './report.ts';
 
 /** Each amenity id in a search response's filter panel, with its label if it has one; null when there is no panel. */
 export function panelAmenities(body: string): Map<number, string | null> | null {

@@ -8,7 +8,8 @@
  * values themselves go in detail.
  */
 import type { LineItem, Listing, Price } from '../../src/types.ts';
-import type { Failure, Thresholds } from './contract.ts';
+import type { Thresholds } from '../contract.ts';
+import type { Failure } from './report.ts';
 
 /** For each field, Airbnb's value when the listing has one we haven't accounted for. */
 const CLOSED_SETS: Record<string, (l: Listing) => string | null> = {

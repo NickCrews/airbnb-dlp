@@ -11,7 +11,7 @@
  * and the other checks only see it once enough prices fail.
  */
 import type { Recording } from '../../src/testing/index.ts';
-import type { Failure } from './contract.ts';
+import type { Failure } from './report.ts';
 
 /** Examples kept in the failure's detail. */
 const MAX_EXAMPLES = 5;

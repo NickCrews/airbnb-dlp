@@ -1,7 +1,7 @@
 # Benchmarks an implementation on several runners at once, each with its own
 # IP address: every runner runs `pnpm benchmark`, which runs the live check on
 # the candidate and the base and measures them from the client's trace, and a
-# last job merges the runners' results and applies contract/benchmark.json.
+# last job merges the runners' results and applies the benchmark bar in scripts/contract.ts.
 #
 #   gh workflow run benchmark.yml --ref main -f candidate=<branch|sha|PR number> [-f base=main] [-f runners=5]
 #

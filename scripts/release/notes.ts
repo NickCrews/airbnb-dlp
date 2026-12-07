@@ -9,7 +9,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Report } from '../live-check/contract.ts';
+import type { Report } from '../live-check/report.ts';
 
 export function releaseNotes(reports: Record<string, Report>): string {
   const runtimes = Object.keys(reports).sort();

@@ -5,23 +5,12 @@
  * machines. Both write the same shapes, so one local run and a five-runner
  * workflow read the same way.
  */
-import { readFileSync } from 'node:fs';
 import type { ErrorCategory } from '../../src/errors.ts';
 import type { Product, TraceEvent } from '../../src/types.ts';
-import type { Report } from '../live-check/contract.ts';
+import type { BenchmarkContract } from '../contract.ts';
+import type { Report } from '../live-check/report.ts';
 
-const root = new URL('../../', import.meta.url);
 
-export interface BenchmarkContract {
-  /** Run the live check's pull-request set rather than the full one. */
-  small: boolean;
-  runners: number;
-  minSpeedRatio: number;
-}
-
-export function loadBenchmarkContract(): BenchmarkContract {
-  return JSON.parse(readFileSync(new URL('contract/benchmark.json', root), 'utf8')) as BenchmarkContract;
-}
 
 export interface ProductMetrics {
   calls: number;

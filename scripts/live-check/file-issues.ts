@@ -26,7 +26,7 @@
  */
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Failure, Report } from './contract.ts';
+import type { Failure, Report } from './report.ts';
 
 export const LABEL = 'live-check';
 export const AGENT_LABEL = 'agent-repair';

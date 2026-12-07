@@ -27,7 +27,8 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { TraceEvent } from '../../src/types.ts';
 import { type Library, liveCheck } from '../live-check/check.ts';
-import { type ArmResult, type MachineResult, armMetrics, loadBenchmarkContract, machineSummary } from './lib.ts';
+import { BENCHMARK } from '../contract.ts';
+import { type ArmResult, type MachineResult, armMetrics, machineSummary } from './lib.ts';
 
 const root = resolve(new URL('../../', import.meta.url).pathname);
 const args = process.argv.slice(2);
@@ -36,7 +37,6 @@ const flag = (name: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 
-const contract = loadBenchmarkContract();
 const outDir = resolve(flag('--out') ?? '.benchmark');
 const label = flag('--label') ?? 'local';
 const order = flag('--order') ?? 'candidate-first';
@@ -85,7 +85,7 @@ async function measure(side: 'candidate' | 'base', source: string): Promise<ArmR
   const started = Date.now();
   const { report, log } = await liveCheck({
     lib,
-    small: contract.small,
+    small: BENCHMARK.small,
     sustained: args.includes('--sustained'),
     history: [],
     trace: (e) => events.push(e),

@@ -14,7 +14,7 @@ Versions follow [SemVer](https://semver.org) and describe the public contract ([
 | Minor, `1.4.3` → `1.5.0` | The contract grows in a compatible way: a new export, product, option or field | The maintainer, in `package.json` |
 | Major, `1.5.0` → `2.0.0` | The contract changes incompatibly: a removed or changed export, a field that changes type or meaning | The maintainer, in `package.json` |
 
-The repair agent cannot edit `contract/` or `package.json`, so its changes are patches by construction.
+The repair agent cannot edit `scripts/contract.ts` or `package.json`, so its changes are patches by construction.
 
 A version does not say whether it works against airbnb.com today. When Airbnb changes its site, every earlier version breaks at once; the release that repairs it is the newest version, so upgrading to `latest` is the fix. Earlier versions are not deprecated: `npm deprecate` needs a person with two-factor authentication or a long-lived token, and this setup has neither in CI.
 

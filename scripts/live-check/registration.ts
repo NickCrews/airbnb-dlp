@@ -5,7 +5,8 @@
  * that stops finding it shows as a drop well below the minimum share.
  */
 import type { Listing } from '../../src/types.ts';
-import type { Failure, Thresholds } from './contract.ts';
+import type { Thresholds } from '../contract.ts';
+import type { Failure } from './report.ts';
 import { MIN_SAMPLE } from './fill-rates.ts';
 
 /** `listings` are the listings sampled in `t.registration.area`. */

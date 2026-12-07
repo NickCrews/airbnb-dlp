@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type ArmResult, type MachineResult, armMetrics, merge, mergedSummary } from '../scripts/benchmark/lib.ts';
-import type { Report } from '../scripts/live-check/contract.ts';
+import type { Report } from '../scripts/live-check/report.ts';
 import type { TraceEvent } from '../src/types.ts';
 
 const contract = { small: true, runners: 5, minSpeedRatio: 0.9 };

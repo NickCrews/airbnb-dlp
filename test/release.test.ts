@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nextVersion } from '../scripts/release/version.ts';
 import { releaseNotes } from '../scripts/release/notes.ts';
-import type { Report } from '../scripts/live-check/contract.ts';
+import type { Report } from '../scripts/live-check/report.ts';
 
 describe('release version', () => {
   it("releases package.json's version when nothing is released yet", () => {
