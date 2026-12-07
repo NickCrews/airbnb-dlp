@@ -10,7 +10,7 @@ How each promise in [contract.md](contract.md), and each limit on the repair age
 - `src/implementation/test/`: tests of the implementation's parts, such as the parsers, the scheduler, search's map splitting and the client's handling of Airbnb's responses. The repair agent may edit them.
 - `test/`: tests of the repository's own tooling (the live check, the path allowlist, the API check, the benchmark, drills and releases), maintainer-only.
 
-Fixtures in `fixtures/<product>/<area>.json.gz` are complete exchanges recorded from airbnb.com by `pnpm record`, so the suite checks the parsers against real responses without sending requests. The fixture suite (`src/test/fixture-suite.ts`) also runs under Node, Bun, Deno and a browser (`fixtures (<runtime>)` in CI).
+Fixtures in `fixtures/<product>/<area>.json.gz` are complete exchanges recorded from airbnb.com by `pnpm record`, so the suite checks the parsers against real responses without sending requests. The fixture suite (`src/test/fixtures.test.ts`) also runs under Bun, Deno and in Chromium (`fixtures (<runtime>)` in CI): vitest itself runs on Bun and Deno, and `pnpm test:browser` runs it in vitest's browser mode.
 
 `pnpm api-check` fails unless the public modules alone declare the exported API: each public module's declarations must compile from its own source, with every export's type written out (TypeScript's isolated declarations), and must not refer to `src/implementation/`. So a change to `src/implementation/` can change how the API behaves but not its shape, and `pnpm typecheck` checks that the implementation fits the declared types.
 

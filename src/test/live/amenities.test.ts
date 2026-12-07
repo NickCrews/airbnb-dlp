@@ -4,9 +4,9 @@ import { AMENITY_IDS } from '../../implementation/products/search.ts';
 import type { Recording } from '../../testing/index.ts';
 import { loadFixtures } from '../load-fixtures.ts';
 
-describe("search's amenity ids", () => {
-  const searches = loadFixtures().filter((f) => f.product === 'search');
+const searches = (await loadFixtures()).filter((f) => f.product === 'search');
 
+describe("search's amenity ids", () => {
   it.each(searches.map((f) => [f.area, f] as const))("match the filter panel in every recorded search response in %s", (_area, fixture) => {
     const responses = fixture.recordings.filter(isSearchResponse);
     expect(responses.length).toBeGreaterThan(0);

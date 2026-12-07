@@ -24,7 +24,7 @@ pnpm live-check:all             # the live check, then a default client's sustai
 pnpm benchmark --base main      # the live check on this tree and on main, measured: about 300 requests
 pnpm record listings            # re-record one product's fixtures from live responses
 pnpm find-operation StaysPdpReviewsQuery   # a GraphQL operation's current hash in airbnb.com's JavaScript
-node src/test/run-fixtures.ts   # the fixture suite outside vitest (also: bun, deno run -A)
+pnpm test:browser               # the fixture suite in headless Chromium
 ```
 
 ## How the code is laid out

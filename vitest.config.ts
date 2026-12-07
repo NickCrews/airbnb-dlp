@@ -1,6 +1,8 @@
 import type { ViteUserConfig } from 'vitest/config';
 
 export default {
+  // Fixtures are imported as data URLs (src/test/load-fixtures.ts), so the fixture suite needs no file system.
+  assetsInclude: ['**/*.json.gz'],
   test: {
     /**
      * Properties of a test that decide which runs include it. A run chooses

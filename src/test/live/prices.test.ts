@@ -38,8 +38,8 @@ describe('live check: prices add up', () => {
     expect(failures[0]!.message).not.toContain('Cleaning fee');
     expect(failures[0]!.detail).toContain('Cleaning fee');
   });
-  it('passes on every recorded fixture', () => {
-    const fixtures = loadFixtures();
+  it('passes on every recorded fixture', async () => {
+    const fixtures = await loadFixtures();
     expect(checkPricesAddUp(fixtures.flatMap((f) => f.recordings))).toEqual([]);
   });
 });

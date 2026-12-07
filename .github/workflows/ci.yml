@@ -43,16 +43,18 @@ jobs:
       - if: matrix.runtime == 'deno'
         uses: denoland/setup-deno@v2
         with: { deno-version: 2.9.x }
-      - if: matrix.runtime == 'node'
-        run: node src/test/run-fixtures.ts
-      - if: matrix.runtime == 'bun'
-        run: bun src/test/run-fixtures.ts
-      - if: matrix.runtime == 'deno'
-        run: deno run -A src/test/run-fixtures.ts
       - if: matrix.runtime == 'browser'
+        run: npx playwright install --with-deps chromium
+      - name: Run
         run: |
-          npx playwright install --with-deps chromium
-          node src/test/run-fixtures-browser.ts
+          # The fixture suite under each runtime: vitest runs on that runtime, so the library does too.
+          case "${{ matrix.runtime }}" in
+            node)    node node_modules/vitest/vitest.mjs run src/test/fixtures.test.ts ;;
+            bun)     bun --bun node_modules/vitest/vitest.mjs run src/test/fixtures.test.ts ;;
+            # Deno does not resolve pnpm's node_modules layout for vitest, so it fetches the same version itself.
+            deno)    deno run -A npm:vitest@5.1.2 run src/test/fixtures.test.ts ;;
+            browser) pnpm test:browser ;;
+          esac
 
   # Required on every pull request. It fails only when the repair agent's
   # pull request touches a path .github/CODEOWNERS gives an owner.

@@ -1,7 +1,7 @@
 /**
- * The fixture suite: replays every recorded fixture through the client and
- * checks the results. It imports nothing runtime-specific, so the same suite
- * runs on Node, Bun, Deno and in a browser.
+ * The fixture suite: replays a recorded fixture through the client and checks
+ * the results. It imports nothing runtime-specific, so fixtures.test.ts runs
+ * on Node, Bun, Deno and in a browser.
  */
 import { createClient } from '../index.ts';
 import type { Recording } from '../testing/index.ts';
@@ -106,11 +106,5 @@ function priceProblems(product: Product, items: unknown[]): string[] {
     if (i.type === 'other' || (i.type === 'discount' && i.discountType === null) || (i.type === 'fee' && i.feeType === null)) unnamed.add(i.rawText);
   }
   if (unnamed.size > 0) problems.push(`price lines the library cannot name: ${[...unnamed].map((t) => JSON.stringify(t)).join(', ')}`);
-  return problems;
-}
-
-export async function runFixtureSuite(fixtures: Fixture[]): Promise<string[]> {
-  const problems: string[] = [];
-  for (const fixture of fixtures) problems.push(...(await replayFixture(fixture)).problems);
   return problems;
 }
