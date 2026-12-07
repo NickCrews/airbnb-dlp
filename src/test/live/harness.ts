@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { beforeEach, expect } from 'vitest';
 import { header, isChallenge } from '../../classify.ts';
-import type { Notice } from '../../../scripts/live-check/results.ts';
+import type { Finding } from './finding.ts';
 import type { Recording } from '../../testing/index.ts';
 import type { Calendar, Client, ClientOptions, Outcome, Result, Stay, Transport } from '../../types.ts';
 
@@ -181,7 +181,7 @@ export function recordings(): Recording[] {
 }
 
 /** Writes a notice to notices/<check>.json and logs it. */
-export function writeNotice(notice: Notice): void {
+export function writeNotice(notice: Finding): void {
   writeOutput(`notices/${notice.check}.json`, notice);
   log(`  NOTICE ${notice.check}: ${notice.message}`);
 }

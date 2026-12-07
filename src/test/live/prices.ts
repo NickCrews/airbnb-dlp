@@ -11,7 +11,7 @@
  * and the other checks only see it once enough prices fail.
  */
 import type { Recording } from '../../testing/index.ts';
-import type { Finding } from './amenities.ts';
+import type { Finding } from './finding.ts';
 import { type Json, isRecord as isJson, list } from './json.ts';
 
 /** Examples kept in the failure's detail. */

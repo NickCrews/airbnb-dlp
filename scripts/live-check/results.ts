@@ -14,17 +14,8 @@ export interface LiveFailure {
   message: string;
 }
 
-/**
- * A finding that does not fail the run: the library still works, but
- * something needs triage. The live check writes each to notices/<check>.json.
- */
-export interface Notice {
-  check: string;
-  /** Names and counts, safe to publish in an issue. */
-  message: string;
-  /** The values themselves, which hosts wrote: kept in the run's output, never in an issue. */
-  detail?: string;
-}
+/** A finding that does not fail the run: the library still works, but something needs triage. */
+export type { Finding as Notice } from '../../src/test/live/finding.ts';
 
 export interface LiveResults {
   passed: boolean;

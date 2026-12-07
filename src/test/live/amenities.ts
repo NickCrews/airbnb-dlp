@@ -5,14 +5,11 @@
  * caller filtering on it may get results Airbnb did not filter. An id the panel
  * offers that we lack is a notice: adding it changes the public contract.
  */
-import type { Notice } from '../../../scripts/live-check/results.ts';
 // The ids are the implementation's: this checks them against Airbnb.
 import { AMENITY_IDS } from '../../implementation/products/search.ts';
 import type { Recording } from '../../testing/index.ts';
+import type { Finding } from './finding.ts';
 import { isRecord, list, objects } from './json.ts';
-
-/** A finding of the check: its name and a message with names and counts, the values in detail. */
-export type Finding = Notice;
 
 /** Each amenity id in a search response's filter panel, with its label if it has one; null when there is no panel. */
 export function panelAmenities(body: string): Map<number, string | null> | null {

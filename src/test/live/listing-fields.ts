@@ -3,7 +3,7 @@
  * of prices: fill rates and their rolling baseline, and values outside a
  * closed set. Pure functions, unit-tested in listing-fields.test.ts.
  */
-import type { Notice } from '../../../scripts/live-check/results.ts';
+import type { Finding } from './finding.ts';
 import type { LineItem, Listing, Price, PropertyType } from '../../types.ts';
 
 /** Below this many listings a share says too little to judge, so it is left out. */
@@ -92,15 +92,15 @@ const PRICE_CLOSED_SETS: Record<string, (i: LineItem) => string | null> = {
  * which a consumer cannot tell from a missing value. The message gives field
  * and count; the values themselves go in detail.
  */
-export function closedSetNotices(listings: Listing[], prices: Price[] = []): Notice[] {
+export function closedSetNotices(listings: Listing[], prices: Price[] = []): Finding[] {
   return [
     ...unaccounted(CLOSED_SETS, listings, 'listings'),
     ...unaccounted(PRICE_CLOSED_SETS, prices.flatMap((p) => p.items), 'price line items'),
   ];
 }
 
-function unaccounted<T>(sets: Record<string, (x: T) => string | null>, values: T[], noun: string): Notice[] {
-  const notices: Notice[] = [];
+function unaccounted<T>(sets: Record<string, (x: T) => string | null>, values: T[], noun: string): Finding[] {
+  const notices: Finding[] = [];
   for (const [field, unrecognised] of Object.entries(sets)) {
     const counts = new Map<string, number>();
     for (const v of values) {
