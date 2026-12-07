@@ -1,12 +1,12 @@
-# Everything is maintainer-only except the paths in contract/agent-paths.json,
-# which are listed below without an owner (the last matching line wins). A
-# repair agent's pull request that touches a maintainer-only path fails the
-# path-allowlist check, so only a hand-over draft does. test/governance.test.ts
-# checks that this file matches contract/agent-paths.json.
+# The maintainer owns everything except the paths listed below without an
+# owner (the last matching line wins). Those are the paths the repair agent may
+# edit: scripts/path-check.ts reads this file, from the pull request's base,
+# and fails an agent pull request that touches any other path.
+#
+# Use only `*`, `/dir/` and `/file` patterns; the check refuses any other.
 
 * @NickCrews
 
-# allowed
 /src/implementation/
 /fixtures/
 /research/

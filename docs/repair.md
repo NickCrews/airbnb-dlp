@@ -44,7 +44,7 @@ The pull request merges when the required checks pass. One of them, `benchmark`,
 
 Hand over when:
 
-- the fix needs a path outside `contract/agent-paths.json`;
+- the fix needs a path `.github/CODEOWNERS` gives an owner;
 - the fix needs a new or upgraded dependency, such as a newer impit for a newer browser fingerprint;
 - the fix changes the public contract, such as a new value in a closed set;
 - the block persists with a current browser's requests within Airbnb's limit;
@@ -56,7 +56,7 @@ To hand over, open a **draft** pull request that closes the issue, and add the `
 
 These are enforced by repository settings and the required `path-allowlist` check, not only stated here.
 
-You may edit the paths in `contract/agent-paths.json`: `src/implementation/` (how requests are built, sent, paced and retried, how responses are parsed, request headers and the TLS fingerprint profile), fixtures (by recording them), the implementation's tests in `src/implementation/test/`, and `research/`. You may raise or lower the default pace and concurrency in `src/implementation/scheduler.ts` and change how requests are retried in `src/implementation/call.ts`: callers' fetches should be as fast as Airbnb allows, and no faster. On every pull request that changes `src/`, the live check's sustained-load stage measures the pace against Airbnb itself, and the tests in `src/test/` check what the library does when Airbnb refuses it: a block ends the call, rate limits are waited out, retries back off, and budgets hold.
+You may edit the paths `.github/CODEOWNERS` lists without an owner: `src/implementation/` (how requests are built, sent, paced and retried, how responses are parsed, request headers and the TLS fingerprint profile), fixtures (by recording them), the implementation's tests in `src/implementation/test/`, and `research/`. You may raise or lower the default pace and concurrency in `src/implementation/scheduler.ts` and change how requests are retried in `src/implementation/call.ts`: callers' fetches should be as fast as Airbnb allows, and no faster. On every pull request that changes `src/`, the live check's sustained-load stage measures the pace against Airbnb itself, and the tests in `src/test/` check what the library does when Airbnb refuses it: a block ends the call, rate limits are waited out, retries back off, and budgets hold.
 
 You must not:
 

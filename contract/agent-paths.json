@@ -1,9 +1,0 @@
-{
-  "comment": "The only paths a repair agent's pull request may touch; the path-allowlist check fails one that touches any other. `except` lists paths inside `allowed` that stay maintainer-only. Patterns are path prefixes; a trailing slash means a directory. .github/CODEOWNERS lists the same paths without an owner.",
-  "allowed": [
-    "src/implementation/",
-    "fixtures/",
-    "research/"
-  ],
-  "except": []
-}

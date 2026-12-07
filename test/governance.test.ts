@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { agentPaths, isAgentEditable } from '../scripts/path-check.ts';
+import { codeownersRules, isAgentEditable, parseCodeowners } from '../scripts/path-check.ts';
 import { AGENT_LABEL, LABEL, NOTICE_LABELS, checksMarker, describe as describeFailure, issueBody, issueLabels, logExcerpt, noticeBody, noticeMarker } from '../scripts/live-check/file-issues.ts';
 import { checkFillRates, fillRates } from '../scripts/live-check/fill-rates.ts';
 import { checkClosedSets } from '../scripts/live-check/closed-sets.ts';
@@ -9,10 +8,9 @@ import type { Listing } from '../src/types.ts';
 import { loadContract, type Report } from '../scripts/live-check/contract.ts';
 
 describe('path allowlist', () => {
-  const paths = agentPaths();
+  const rules = codeownersRules();
   it.each([
     'contract/thresholds.json',
-    'contract/agent-paths.json',
     '.github/workflows/ci.yml',
     '.github/CODEOWNERS',
     'AGENTS.md',
@@ -36,7 +34,7 @@ describe('path allowlist', () => {
     'test/drill.test.ts',
     'test/release.test.ts',
     'test/new.test.ts',
-  ])('keeps %s maintainer-only', (p) => expect(isAgentEditable(p, paths)).toBe(false));
+  ])('keeps %s maintainer-only', (p) => expect(isAgentEditable(p, rules)).toBe(false));
   it.each([
     'src/implementation/airbnb.ts',
     'src/implementation/products/search.ts',
@@ -49,18 +47,22 @@ describe('path allowlist', () => {
     'src/implementation/test/helpers.ts',
     'fixtures/listings/austin-tx.json.gz',
     'research/rate-limit/README.md',
-  ])('lets the agent edit %s', (p) => expect(isAgentEditable(p, paths)).toBe(true));
+  ])('lets the agent edit %s', (p) => expect(isAgentEditable(p, rules)).toBe(true));
 
-  it('matches CODEOWNERS', () => {
-    const lines = readFileSync(new URL('../.github/CODEOWNERS', import.meta.url), 'utf8')
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith('#'));
-    expect(lines[0]).toBe('* @NickCrews');
-    const unowned = lines.filter((l) => !l.includes(' ')).map((l) => l.slice(1));
-    const reowned = lines.slice(1).filter((l) => l.endsWith(' @NickCrews')).map((l) => l.split(' ')[0]!.slice(1));
-    expect(unowned).toEqual(paths.allowed);
-    expect(reowned).toEqual(paths.except);
+  it('takes the last matching rule', () => {
+    const r = parseCodeowners('* @owner\n/src/a/\n/src/a/b.ts @owner\n');
+    expect(isAgentEditable('src/a/x.ts', r)).toBe(true);
+    expect(isAgentEditable('src/a/b.ts', r)).toBe(false);
+    expect(isAgentEditable('src/c.ts', r)).toBe(false);
+  });
+  it('keeps a path no rule matches maintainer-only', () => {
+    expect(isAgentEditable('src/a.ts', parseCodeowners('/docs/\n'))).toBe(false);
+  });
+  it.each(['src/', '*.ts', '/src/**/x.ts', '/docs/*.md', '/a/[b]/', '!/src/'])('refuses the pattern %s, which it could misread', (pattern) => {
+    expect(() => parseCodeowners(`* @owner\n${pattern}\n`)).toThrow(/unsupported pattern/);
+  });
+  it('starts CODEOWNERS with the maintainer owning everything', () => {
+    expect(rules[0]).toEqual({ pattern: '*', owners: ['@NickCrews'] });
   });
 });
 

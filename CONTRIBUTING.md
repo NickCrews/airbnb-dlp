@@ -9,7 +9,7 @@
 - [docs/release.md](docs/release.md): how versioning and releases work.
 - [docs/maintainer-setup.md](docs/maintainer-setup.md): one-time repository setup.
 
-Everything in `docs/` is maintainer-only (it is outside `contract/agent-paths.json`).
+Everything in `docs/` is maintainer-only (`.github/CODEOWNERS` gives it an owner).
 
 ## Commands
 

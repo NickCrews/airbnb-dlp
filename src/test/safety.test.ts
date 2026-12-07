@@ -1,7 +1,13 @@
 /**
- * What the library promises when Airbnb refuses it, checked through the public
- * API alone. Every request in a test gets the same response, so these tests
- * hold whatever requests the implementation sends and in whatever order.
+ * Verifies that the implementation keeps the library's promises for when
+ * Airbnb refuses it: a block ends the call, rate limits are waited out,
+ * transient failures are retried a few times and backed off, and budgets,
+ * aborts and the trace hold.
+ *
+ * It does this through the public API alone, answering every request in a test
+ * with the same response. So the tests need no knowledge of which requests the
+ * implementation sends or in what order, and hold however the repair agent
+ * changes it.
  */
 import { describe, expect, it } from 'vitest';
 import { createClient } from '../index.ts';

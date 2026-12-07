@@ -55,7 +55,7 @@ jobs:
           node src/test/run-fixtures-browser.ts
 
   # Required on every pull request. It fails only when the repair agent's
-  # pull request touches a path outside contract/agent-paths.json.
+  # pull request touches a path .github/CODEOWNERS gives an owner.
   path-allowlist:
     name: path-allowlist
     if: github.event_name == 'pull_request'

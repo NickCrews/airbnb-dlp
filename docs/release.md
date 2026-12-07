@@ -2,7 +2,7 @@
 
 airbnb-dlp is published to npm as [`airbnb-dlp`](https://www.npmjs.com/package/airbnb-dlp) by [`.github/workflows/release.yml`](../.github/workflows/release.yml). Every merge to `main` that changes the package publishes a new version after that exact tarball has passed the live check against airbnb.com. A downstream user who upgrades to the latest version gets a build that worked against airbnb.com when it was published.
 
-This file is maintainer-only (it is outside `contract/agent-paths.json`), as are `scripts/release/` and the workflow.
+This file is maintainer-only (`.github/CODEOWNERS` gives it an owner), as are `scripts/release/` and the workflow.
 
 ## Versioning
 
