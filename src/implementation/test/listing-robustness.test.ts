@@ -6,11 +6,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { isMissingListing, parseListing } from '../src/products/listing.ts';
-import type { Listing } from '../src/types.ts';
-import { MarkerMissingError } from '../src/parse-errors.ts';
+import { isMissingListing, parseListing } from '../products/listing.ts';
+import type { Listing } from '../../types.ts';
+import { MarkerMissingError } from '../parse-errors.ts';
 
-const fixture = JSON.parse(gunzipSync(readFileSync(new URL('../fixtures/listings/anchorage-ak.json.gz', import.meta.url))).toString());
+const fixture = JSON.parse(gunzipSync(readFileSync(new URL('../../../fixtures/listings/anchorage-ak.json.gz', import.meta.url))).toString());
 const body = (fixture.recordings as { request: { url: string }; response: { body: string } }[]).find((r) =>
   r.request.url.includes('/StaysPdpSections/'),
 )!.response.body;
@@ -49,7 +49,7 @@ describe('listing parser', () => {
   });
 
   it('fills the subtitle and verified flag on every recorded listing', () => {
-    const dir = new URL('../fixtures/listings/', import.meta.url);
+    const dir = new URL('../../../fixtures/listings/', import.meta.url);
     const parsed: Listing[] = [];
     for (const name of readdirSync(dir)) {
       const fx = JSON.parse(gunzipSync(readFileSync(new URL(name, dir))).toString());

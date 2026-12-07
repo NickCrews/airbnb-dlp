@@ -9,8 +9,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { bookableStays, createClient } from '../src/entry-native.ts';
 import { recordingTransport } from '../src/testing/index.ts';
-import { impitTransport } from '../src/transport/impit.ts';
-import { RECORD_OPTIONS, type Fixture, type Product } from '../test/fixture-suite.ts';
+import { impitTransport } from '../src/implementation/transport/impit.ts';
+import { RECORD_OPTIONS, type Fixture, type Product } from '../src/test/fixture-suite.ts';
 import type { Calendar, SearchQuery, Stay } from '../src/types.ts';
 
 const PRODUCTS: Product[] = ['search', 'listings', 'calendars', 'priceQuotes', 'reviews'];

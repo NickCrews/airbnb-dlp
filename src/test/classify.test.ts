@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyResponse, classifyThrown } from '../src/classify.ts';
+import { classifyResponse, classifyThrown } from '../classify.ts';
 
 const r = (status: number, body = '', headers: Record<string, string> = {}) => ({ status, body, headers });
 

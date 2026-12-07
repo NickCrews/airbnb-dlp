@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Scheduler, type SchedulerOptions } from '../src/scheduler.ts';
-import { manualClock } from '../src/testing/index.ts';
+import { Scheduler, type SchedulerOptions } from '../scheduler.ts';
+import { manualClock } from '../../testing/index.ts';
 
 const tick = () => new Promise((r) => setImmediate(r));
 const options = (o: Partial<SchedulerOptions> = {}): SchedulerOptions => ({ capacity: 1, refillPerSecond: 1, concurrency: 10, ...o });

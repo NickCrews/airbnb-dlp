@@ -6,11 +6,11 @@
  */
 import { decodeNodeId, graphql, nodeId } from '../airbnb.ts';
 import type { Call } from '../call.ts';
-import { AirbnbError } from '../errors.ts';
+import { AirbnbError } from '../../errors.ts';
 import { MarkerMissingError, ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, asString, distinct, isNumber, isRecord, isString, objects, only } from '../json.ts';
-import { PROPERTY_TYPES } from '../reference.ts';
-import type { Host, Listing, ListingId, PropertyType, RoomType } from '../types.ts';
+import { PROPERTY_TYPES } from '../../reference.ts';
+import type { Host, Listing, ListingId, PropertyType, RoomType } from '../../types.ts';
 
 /** Airbnb's roomType text, as the listing page shows it, for each RoomType. */
 export const ROOM_TYPE_TEXT: Record<string, RoomType> = {

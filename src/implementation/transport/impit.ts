@@ -4,7 +4,7 @@
  * Node's own fetch.
  * Loaded lazily so importing the library costs nothing until a request is made.
  */
-import type { Transport } from '../types.ts';
+import type { Transport } from '../../types.ts';
 
 type ImpitModule = typeof import('impit');
 

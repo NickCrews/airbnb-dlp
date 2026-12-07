@@ -3,10 +3,10 @@
  * checks the results. It imports nothing runtime-specific, so the same suite
  * runs on Node, Bun, Deno and in a browser.
  */
-import { makeCreateClient } from '../src/client.ts';
-import type { Recording } from '../src/testing/index.ts';
-import { replayTransport } from '../src/testing/index.ts';
-import type { Clock, Outcome, Price, Result, SearchHit } from '../src/types.ts';
+import { createClient } from '../index.ts';
+import type { Recording } from '../testing/index.ts';
+import { replayTransport } from '../testing/index.ts';
+import type { Clock, Outcome, Price, Result, SearchHit } from '../types.ts';
 
 export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'reviews';
 
@@ -60,7 +60,6 @@ const EXPECTED_FAILURES = new Set(['NotFound', 'StayUnavailable']);
 export async function replayFixture(fixture: Fixture): Promise<{ outcome: Outcome<unknown>; items: unknown[]; problems: string[] }> {
   const problems = incompleteRecordings(fixture).map((p) => `${fixture.product}/${fixture.area}: ${p}`);
   const start = Date.parse(fixture.recordings[0]?.recordedAt ?? '2000-01-01T00:00:00Z');
-  const createClient = makeCreateClient(null);
   const client = createClient({ transport: replayTransport(fixture.recordings), clock: instantClock(start), random: () => 0.5 });
   const inputs = fixture.inputs as never[];
   const batch =

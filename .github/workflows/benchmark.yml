@@ -81,7 +81,7 @@ jobs:
               active=false; echo "not a repair-agent pull request"
             elif ! gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -q '^src/'; then
               active=false; echo "the pull request changes nothing in src/"
-            elif gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -Eq '^src/(scheduler|call|client)\.ts$|^src/transport/'; then
+            elif gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -Eq '^src/implementation/(scheduler|call|client)\.ts$|^src/implementation/transport/'; then
               sustained=true; echo "the pull request changes pacing: running the sustained-load stage"
             fi
           fi

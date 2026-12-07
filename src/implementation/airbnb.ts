@@ -8,9 +8,9 @@
  * `name:'<Operation>',type:'query',operationId:'<hash>'`.
  */
 import type { Call, FetchResult } from './call.ts';
-import { AirbnbError } from './errors.ts';
+import { AirbnbError } from '../errors.ts';
 import { MarkerMissingError, ShapeError } from './parse-errors.ts';
-import type { TransportRequest } from './types.ts';
+import type { TransportRequest } from '../types.ts';
 import { HTML_HEADERS, JSON_HEADERS, LOCALE, ORIGIN } from './identity.ts';
 
 export { ORIGIN, LOCALE } from './identity.ts';

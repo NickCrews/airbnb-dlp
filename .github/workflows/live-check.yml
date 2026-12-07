@@ -38,6 +38,7 @@ jobs:
         runtime: [node, bun, deno]
     steps:
       - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: pnpm }
@@ -65,10 +66,15 @@ jobs:
           SIZE: ${{ (github.event_name == 'pull_request' || matrix.runtime != 'node') && '--small' || '' }}
           EVENT: ${{ github.event_name }}
           SUSTAINED_INPUT: ${{ inputs.sustained }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          # The sustained-load stage runs on node once a day, on the 08:17 run, or when asked for.
+          # The sustained-load stage runs on node once a day, on the 08:17 run, on
+          # every pull request that changes src/, or when asked for. On a pull
+          # request it is what measures a change's pace against Airbnb's limits
+          # before it merges.
           SUSTAINED=''
           if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then SUSTAINED=--sustained; fi
+          if [ "$EVENT" = pull_request ] && git diff --name-only "$BASE"...HEAD | grep -q '^src/'; then SUSTAINED=--sustained; fi
           if [ "$SUSTAINED_INPUT" = true ]; then SUSTAINED=--sustained; fi
           case "${{ matrix.runtime }}" in
             node) node scripts/live-check/run.ts $SIZE $SUSTAINED --history .live-check/history --out .live-check/out ;;

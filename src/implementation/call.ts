@@ -1,5 +1,5 @@
-import { classifyResponse, classifyThrown, header, isChallenge } from './classify.ts';
-import { AirbnbError, BlockedError, type ErrorCategory, type Exchange, MAX_EXCHANGE_BODY, makeError } from './errors.ts';
+import { classifyResponse, classifyThrown, header, isChallenge } from '../classify.ts';
+import { AirbnbError, BlockedError, type ErrorCategory, type Exchange, MAX_EXCHANGE_BODY, makeError } from '../errors.ts';
 import { MarkerMissingError, ShapeError } from './parse-errors.ts';
 import type { Scheduler } from './scheduler.ts';
 import type {
@@ -13,7 +13,7 @@ import type {
   Transport,
   TransportRequest,
   TransportResponse,
-} from './types.ts';
+} from '../types.ts';
 
 export interface ClientContext {
   transport: Transport;

@@ -2,7 +2,7 @@ import { graphql, nodeId } from '../airbnb.ts';
 import type { Call } from '../call.ts';
 import { ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, dig } from '../json.ts';
-import type { ListingId, Review, Reviews } from '../types.ts';
+import type { ListingId, Review, Reviews } from '../../types.ts';
 
 export const REVIEWS_PAGE_SIZE = 24;
 

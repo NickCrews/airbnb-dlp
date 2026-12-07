@@ -2,11 +2,11 @@
 
 airbnb-dlp is published to npm as [`airbnb-dlp`](https://www.npmjs.com/package/airbnb-dlp) by [`.github/workflows/release.yml`](../.github/workflows/release.yml). Every merge to `main` that changes the package publishes a new version after that exact tarball has passed the live check against airbnb.com. A downstream user who upgrades to the latest version gets a build that worked against airbnb.com when it was published.
 
-This file is maintainer-only (it is in `contract/protected-paths.json`), as are `scripts/release/` and the workflow.
+This file is maintainer-only (it is outside `contract/agent-paths.json`), as are `scripts/release/` and the workflow.
 
 ## Versioning
 
-Versions follow [SemVer](https://semver.org) and describe the public contract in `contract/`, mainly the exported API in `contract/api-snapshot.d.ts.txt`:
+Versions follow [SemVer](https://semver.org) and describe the public contract ([contract.md](contract.md)), mainly the exported API declared in the public modules in `src/`:
 
 | Part | When | Who decides |
 |---|---|---|
@@ -74,7 +74,7 @@ npm does not let a trusted publisher be added before the package exists, so the 
 
 ### Releasing a minor or major
 
-1. In the pull request that changes the contract, set `package.json`'s `version` to the new version, such as `1.5.0` or `2.0.0`, and update `contract/api-snapshot.d.ts.txt`.
+1. In the pull request that changes the contract, set `package.json`'s `version` to the new version, such as `1.5.0` or `2.0.0`.
 2. Merge it. The release publishes exactly that version. Later merges release `1.5.1`, `1.5.2` and so on.
 
 ### Starting a new major

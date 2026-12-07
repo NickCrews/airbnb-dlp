@@ -2,11 +2,11 @@
 
 What the library promises its users. [verification.md](verification.md) describes how each promise is checked.
 
-The contract is the files in `contract/` and the design doc's "Public contract" section. Only the maintainer changes it. A change that keeps the contract is a patch release; [release.md](release.md) says how versions follow it.
+The contract is the public modules directly in `src/`, the files in `contract/` and the design doc's "Public contract" section. Only the maintainer changes it. A change that keeps the contract is a patch release; [release.md](release.md) says how versions follow it.
 
 ## API
 
-The exported API is `contract/api-snapshot.d.ts.txt`. Removing or changing an export, or changing a field's type or meaning, breaks the contract.
+The exported API is declared in the public modules in `src/`: the entry points `index.ts`, `entry-native.ts` and `testing/index.ts`, and the modules they export, mainly `types.ts`, `errors.ts`, `reference.ts` and `stays.ts`. The entry points wrap `src/implementation/`, which does the work and is not part of the API. Removing or changing an export, or changing a field's type or meaning, breaks the contract.
 
 ## Data quality
 

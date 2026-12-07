@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isProtected, protectedPatterns } from '../scripts/path-check.ts';
+import { readFileSync } from 'node:fs';
+import { agentPaths, isAgentEditable } from '../scripts/path-check.ts';
 import { AGENT_LABEL, LABEL, NOTICE_LABELS, checksMarker, describe as describeFailure, issueBody, issueLabels, logExcerpt, noticeBody, noticeMarker } from '../scripts/live-check/file-issues.ts';
 import { checkFillRates, fillRates } from '../scripts/live-check/fill-rates.ts';
 import { checkClosedSets } from '../scripts/live-check/closed-sets.ts';
@@ -8,15 +9,59 @@ import type { Listing } from '../src/types.ts';
 import { loadContract, type Report } from '../scripts/live-check/contract.ts';
 
 describe('path allowlist', () => {
-  const patterns = protectedPatterns();
-  it.each(['contract/thresholds.json', '.github/workflows/ci.yml', 'AGENTS.md', 'package.json', 'src/classify.ts', 'scripts/live-check/run.ts', '.github/CODEOWNERS', 'scripts/release/version.ts', 'docs/release.md', 'docs/repair.md', 'CLAUDE.md'])(
-    'protects %s',
-    (p) => expect(isProtected(p, patterns)).toBe(true),
-  );
-  it.each(['src/products/search.ts', 'src/airbnb.ts', 'fixtures/listings/austin-tx.json.gz', 'test/search.test.ts', 'src/products/listing.ts', 'src/identity.ts', 'src/transport/impit.ts', 'src/scheduler.ts'])(
-    'lets the agent edit %s',
-    (p) => expect(isProtected(p, patterns)).toBe(false),
-  );
+  const paths = agentPaths();
+  it.each([
+    'contract/thresholds.json',
+    'contract/agent-paths.json',
+    '.github/workflows/ci.yml',
+    '.github/CODEOWNERS',
+    'AGENTS.md',
+    'CLAUDE.md',
+    '.claude/settings.json',
+    '.mcp.json',
+    'vitest.config.ts',
+    'package.json',
+    'docs/repair.md',
+    'scripts/live-check/run.ts',
+    'scripts/release/version.ts',
+    'src/types.ts',
+    'src/index.ts',
+    'src/classify.ts',
+    'src/defaults.ts',
+    'src/new-module.ts',
+    'src/test/safety.test.ts',
+    'src/test/fixture-suite.ts',
+    'test/governance.test.ts',
+    'test/live-check.test.ts',
+    'test/drill.test.ts',
+    'test/release.test.ts',
+    'test/new.test.ts',
+  ])('keeps %s maintainer-only', (p) => expect(isAgentEditable(p, paths)).toBe(false));
+  it.each([
+    'src/implementation/airbnb.ts',
+    'src/implementation/products/search.ts',
+    'src/implementation/identity.ts',
+    'src/implementation/scheduler.ts',
+    'src/implementation/call.ts',
+    'src/implementation/transport/impit.ts',
+    'src/implementation/new-helper.ts',
+    'src/implementation/test/search.test.ts',
+    'src/implementation/test/helpers.ts',
+    'fixtures/listings/austin-tx.json.gz',
+    'research/rate-limit/README.md',
+  ])('lets the agent edit %s', (p) => expect(isAgentEditable(p, paths)).toBe(true));
+
+  it('matches CODEOWNERS', () => {
+    const lines = readFileSync(new URL('../.github/CODEOWNERS', import.meta.url), 'utf8')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#'));
+    expect(lines[0]).toBe('* @NickCrews');
+    const unowned = lines.filter((l) => !l.includes(' ')).map((l) => l.slice(1));
+    const reowned = lines.slice(1).filter((l) => l.endsWith(' @NickCrews')).map((l) => l.split(' ')[0]!.slice(1));
+    expect(unowned).toEqual(paths.allowed);
+    expect(reowned).toEqual(paths.except);
+  });
 });
 
 const report = (startedAt: string, categories: string[], small = false): Report => ({

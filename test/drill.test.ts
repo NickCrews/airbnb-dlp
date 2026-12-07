@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS, matches } from '../scripts/drill/scenarios.ts';
 import { drillBranchLine, parseDrillBranch } from '../scripts/live-check/file-issues.ts';
-import { isProtected, protectedPatterns } from '../scripts/path-check.ts';
+import { agentPaths, isAgentEditable } from '../scripts/path-check.ts';
 
 describe('drill scenarios', () => {
   // A scenario whose edit no longer matches the code would make every drill of it fail at setup.
@@ -17,6 +17,9 @@ describe('drill scenarios', () => {
   it('every scenario breaks the code', () => {
     for (const s of Object.values(SCENARIOS)) expect(s.edits.length).toBeGreaterThan(0);
   });
+  it('every scenario breaks code the agent may repair', () => {
+    for (const s of Object.values(SCENARIOS)) for (const e of s.edits) expect(isAgentEditable(e.file, agentPaths())).toBe(true);
+  });
 });
 
 describe('drill issues', () => {
@@ -26,6 +29,6 @@ describe('drill issues', () => {
     expect(parseDrillBranch('Repair branch: `drill/x; rm -rf /`')).toBeNull();
   });
   it('the drill scripts are maintainer-only', () => {
-    expect(isProtected('scripts/drill/scenarios.ts', protectedPatterns())).toBe(true);
+    expect(isAgentEditable('scripts/drill/scenarios.ts', agentPaths())).toBe(false);
   });
 });

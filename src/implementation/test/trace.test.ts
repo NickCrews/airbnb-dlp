@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TraceEvent } from '../src/types.ts';
+import type { TraceEvent } from '../../types.ts';
 import { LISTING_JSON, MISSING_LISTING_JSON, fakeTransport, ok, requestedListing, testClient } from './helpers.ts';
 
 

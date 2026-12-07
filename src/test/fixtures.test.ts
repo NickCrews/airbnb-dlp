@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { type Fixture, replayFixture } from './fixture-suite.ts';
 
-const root = new URL('../fixtures/', import.meta.url);
+const root = new URL('../../fixtures/', import.meta.url);
 const files = readdirSync(root).flatMap((dir) =>
   statSync(new URL(dir, root)).isDirectory() ? readdirSync(new URL(`${dir}/`, root)).filter((f) => f.endsWith('.json.gz')).map((f) => `${dir}/${f}`) : [],
 );

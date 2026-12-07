@@ -32,12 +32,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { LOCALE, ORIGIN, graphqlRequest, htmlRequest, parseApiKey } from '../../../src/airbnb.ts';
+import { LOCALE, ORIGIN, graphqlRequest, htmlRequest, parseApiKey } from '../../../src/implementation/airbnb.ts';
 import { header } from '../../../src/classify.ts';
 import { safeToday } from '../../../src/dates.ts';
-import { calendarVariables } from '../../../src/products/calendar.ts';
-import { listingVariables } from '../../../src/products/listing.ts';
-import { impitTransport } from '../../../src/transport/impit.ts';
+import { calendarVariables } from '../../../src/implementation/products/calendar.ts';
+import { listingVariables } from '../../../src/implementation/products/listing.ts';
+import { impitTransport } from '../../../src/implementation/transport/impit.ts';
 import type { Recording } from '../../../src/testing/index.ts';
 import type { Transport, TransportRequest, TransportResponse } from '../../../src/types.ts';
 import { type Send, fixtureIds, windowCounts } from './lib.ts';

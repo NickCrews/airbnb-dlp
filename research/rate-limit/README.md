@@ -1,6 +1,6 @@
 # Airbnb's rate limit
 
-What is known about how Airbnb refuses an IP address that sends too many API requests, and the tools to measure it again. Nothing in `src/` or `test/` reads this directory: the client's pace in `src/scheduler.ts` is set from these findings, and the live check's sustained-load stage is what shows it still holds.
+What is known about how Airbnb refuses an IP address that sends too many API requests, and the tools to measure it again. Nothing in `src/` or `test/` reads this directory: the client's pace in `src/implementation/scheduler.ts` is set from these findings, and the live check's sustained-load stage is what shows it still holds.
 
 ## The refusal
 
@@ -11,7 +11,7 @@ Airbnb's "safety net" answers every GraphQL operation with HTTP 401, the header 
 - None has cleared within 30 minutes, the longest anyone probed.
 - It comes with no warning first, such as a 429.
 
-So the client ends a call as `Blocked` at the first 401 (`src/call.ts`), and its pace has to stay below the limit rather than find it.
+So the client ends a call as `Blocked` at the first 401 (`src/implementation/call.ts`), and its pace has to stay below the limit rather than find it.
 
 ## What the experiments show
 
@@ -68,7 +68,7 @@ When the live check fails on the safety net, or its sustained-load stage fails, 
    ```
 
    For each window length, `analyze.ts` shows the most requests of one operation any IP address sent without a refusal, beside the counts at each refusal.
-4. Update this README's findings and runs, then the pace in `src/scheduler.ts` and its bounds in `test/pace.test.ts`. A pull request that changes the pace runs the sustained-load stage on five runners in the benchmark.
+4. Update this README's findings and runs, then the pace in `src/implementation/scheduler.ts` and its bounds in `src/implementation/test/pace.test.ts`. A pull request that changes the pace runs the sustained-load stage on five runners in the benchmark.
 
 ## Files
 
