@@ -10,8 +10,9 @@
  * reports that price as unreadable (a null card price, a ResponseChanged quote),
  * and the other checks only see it once enough prices fail.
  */
-import type { Recording } from '../../src/testing/index.ts';
-import type { Failure } from './contract.ts';
+import type { Recording } from '../../testing/index.ts';
+import type { Finding } from './finding.ts';
+import { type Json, isRecord as isJson, list } from './json.ts';
 
 /** Examples kept in the failure's detail. */
 const MAX_EXAMPLES = 5;
@@ -28,9 +29,6 @@ function amount(raw: unknown): number | null {
   return cleaned.startsWith('-') || cleaned.startsWith('−') ? -n : n;
 }
 
-type Json = Record<string, unknown>;
-const isJson = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
-const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 
 /** Every StructuredDisplayPrice in a parsed response body. */
 function* displayPrices(root: unknown): Generator<Json> {
@@ -75,7 +73,7 @@ export function priceProblem(price: Json): string | null {
   return null;
 }
 
-export function checkPricesAddUp(recordings: Recording[]): Failure[] {
+export function checkPricesAddUp(recordings: Recording[]): Finding[] {
   let prices = 0;
   const problems: string[] = [];
   for (const r of recordings) {
@@ -94,7 +92,6 @@ export function checkPricesAddUp(recordings: Recording[]): Failure[] {
   if (problems.length === 0) return [];
   return [
     {
-      category: 'ResponseChanged',
       check: 'prices.addUp',
       message: `${problems.length} of ${prices} prices do not have exactly one nights line, or their lines do not add up to the displayed total`,
       detail: problems.slice(0, MAX_EXAMPLES).join(' | '),

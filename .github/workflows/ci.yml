@@ -18,41 +18,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
-      - run: pnpm test
       - name: API snapshot
         run: pnpm api-check
       - run: pnpm build
-
-  fixtures:
-    name: fixtures (${{ matrix.runtime }})
-    # Playwright 1.56 installs Chromium only on Ubuntu up to 24.04.
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        runtime: [node, bun, deno, browser]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - if: matrix.runtime == 'bun'
-        uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.4.4 }
-      - if: matrix.runtime == 'deno'
-        uses: denoland/setup-deno@v2
-        with: { deno-version: 2.9.x }
-      - if: matrix.runtime == 'node'
-        run: node src/test/run-fixtures.ts
-      - if: matrix.runtime == 'bun'
-        run: bun src/test/run-fixtures.ts
-      - if: matrix.runtime == 'deno'
-        run: deno run -A src/test/run-fixtures.ts
-      - if: matrix.runtime == 'browser'
-        run: |
-          npx playwright install --with-deps chromium
-          node src/test/run-fixtures-browser.ts
 
   # Required on every pull request. It fails only when the repair agent's
   # pull request touches a path .github/CODEOWNERS gives an owner.

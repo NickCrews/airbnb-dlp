@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { checkAmenities, isSearchResponse, panelAmenities } from '../scripts/live-check/amenities.ts';
-import { AMENITY_IDS } from '../src/implementation/products/search.ts';
-import type { Recording } from '../src/testing/index.ts';
-import { loadFixtures } from '../src/test/load-fixtures.ts';
+import { checkAmenities, isSearchResponse, panelAmenities } from './amenities.ts';
+import { AMENITY_IDS } from '../../implementation/products/search.ts';
+import type { Recording } from '../../testing/index.ts';
+import { loadFixtures } from '../load-fixtures.ts';
+
+const searches = (await loadFixtures()).filter((f) => f.product === 'search');
 
 describe("search's amenity ids", () => {
-  const searches = loadFixtures().filter((f) => f.product === 'search');
-
   it.each(searches.map((f) => [f.area, f] as const))("match the filter panel in every recorded search response in %s", (_area, fixture) => {
     const responses = fixture.recordings.filter(isSearchResponse);
     expect(responses.length).toBeGreaterThan(0);

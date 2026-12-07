@@ -1,7 +1,7 @@
 # Benchmarks an implementation on several runners at once, each with its own
 # IP address: every runner runs `pnpm benchmark`, which runs the live check on
 # the candidate and the base and measures them from the client's trace, and a
-# last job merges the runners' results and applies contract/benchmark.json.
+# last job merges the runners' results and applies contract/benchmark.ts.
 #
 #   gh workflow run benchmark.yml --ref main -f candidate=<branch|sha|PR number> [-f base=main] [-f runners=5]
 #
@@ -15,7 +15,7 @@
 # required check: a repair that works but runs much slower does not merge. On
 # any other pull request that job is skipped, which counts as passing. When the
 # pull request changes how requests are paced, sent or retried, each side also
-# runs the live check's sustained-load stage.
+# runs the live check's heavy tests, its sustained load.
 name: Benchmark
 on:
   workflow_dispatch:

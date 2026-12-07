@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkPricesAddUp, priceProblem } from '../scripts/live-check/prices.ts';
-import { loadFixtures } from '../src/test/load-fixtures.ts';
+import { checkPricesAddUp, priceProblem } from './prices.ts';
+import { loadFixtures } from '../load-fixtures.ts';
 
 const price = (displayed: string, items: [string, string][], highlight?: [string, string]) => ({
   __typename: 'StructuredDisplayPrice',
@@ -38,8 +38,8 @@ describe('live check: prices add up', () => {
     expect(failures[0]!.message).not.toContain('Cleaning fee');
     expect(failures[0]!.detail).toContain('Cleaning fee');
   });
-  it('passes on every recorded fixture', () => {
-    const fixtures = loadFixtures();
+  it('passes on every recorded fixture', async () => {
+    const fixtures = await loadFixtures();
     expect(checkPricesAddUp(fixtures.flatMap((f) => f.recordings))).toEqual([]);
   });
 });

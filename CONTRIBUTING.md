@@ -15,16 +15,16 @@ Everything in `docs/` is maintainer-only (`.github/CODEOWNERS` gives it an owner
 
 ```bash
 pnpm install
-pnpm test                       # unit and fixture tests
+pnpm test                       # every test that sends nothing to airbnb.com (= pnpm test:offline)
 pnpm typecheck
 pnpm lint
 pnpm api-check                  # fails if the public API depends on src/implementation/
-pnpm live-check --small         # live run against airbnb.com: about 55 requests
-pnpm live-check --sustained     # the full live run, then a default client's sustained batch: about 1,250 requests
-pnpm benchmark --base main      # the live check on this tree and on main, measured: about 110 requests
+pnpm test:run                   # every test: about 1,400 requests to airbnb.com, and Chromium
+pnpm test:run --tags-filter="network and !heavy"   # the live check without the sustained load: about 150 requests
+pnpm test:run --project browser # the fixture suite in headless Chromium
+pnpm benchmark --base main      # the live check on this tree and on main, measured: about 300 requests
 pnpm record listings            # re-record one product's fixtures from live responses
 pnpm find-operation StaysPdpReviewsQuery   # a GraphQL operation's current hash in airbnb.com's JavaScript
-node src/test/run-fixtures.ts   # the fixture suite outside vitest (also: bun, deno run -A)
 ```
 
 ## How the code is laid out
@@ -36,8 +36,8 @@ node src/test/run-fixtures.ts   # the fixture suite outside vitest (also: bun, d
   - `call.ts` runs a bulk call: budget, retries, buffering and the Batch object.
   - `identity.ts` holds headers, `scheduler.ts` the default pace, and `transport/` the TLS fingerprint.
   - `test/` tests these parts.
-- `src/test/` checks what the library promises through its public API: how it behaves when Airbnb refuses it, the fixture suite and the public helpers. Maintainer-only.
-- `test/` tests the repository's tooling: the live check, the path allowlist, the API check, the benchmark, drills and releases. Maintainer-only.
+- `src/test/` checks what the library promises through its public API: how it behaves when Airbnb refuses it, the fixture suite and the public helpers. `src/test/live/` is the live check, which checks the library against airbnb.com. Maintainer-only.
+- `test/` tests the repository's tooling: the live check's issue filing and results, the path allowlist, the API check, the benchmark, drills and releases. Maintainer-only.
 - `fixtures/<product>/<area>.json.gz` are complete recorded exchanges, written only by `pnpm record`.
 - `research/` holds what is known about how Airbnb behaves, and the tools to measure it again. Nothing in `src/` or `test/` depends on it.
 

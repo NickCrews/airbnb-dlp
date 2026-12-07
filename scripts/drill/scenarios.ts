@@ -8,7 +8,7 @@ import type { ErrorCategory } from '../../src/errors.ts';
 export interface Scenario {
   /** What the drill simulates, for the run summary. */
   description: string;
-  /** The category the live check must report. */
+  /** The error category a failing test's message must name. */
   expect: ErrorCategory;
   /**
    * Edits to the code. `from` is exact text, or a pattern for a value a repair
