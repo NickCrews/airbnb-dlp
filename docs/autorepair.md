@@ -4,7 +4,7 @@ Airbnb changes its site often, and each change can break the library. A loop of 
 
 ## The loop
 
-1. The live check runs against airbnb.com every four hours ([verification.md](verification.md#live-check)).
+1. Every test, the live check against airbnb.com among them, runs every four hours ([verification.md](verification.md#tests)).
 2. A failing run opens one issue labelled `live-check` and `agent-repair`; later failing runs comment on it only when the failing tests change. Each notice opens its own issue labelled `live-check-notice` and `agent-repair`.
 3. The `agent-repair` label starts a repair session (`agent-repair.yml`), which follows [repair.md](repair.md). It either closes the issue as not reproduced or opens a pull request.
 4. A ready pull request auto-merges once the required checks pass (`auto-merge.yml`), and the merge releases a patch version ([release.md](release.md)). A draft pull request, with `needs-maintainer` on the issue, waits for the maintainer.

@@ -15,6 +15,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for wf in live-check.yml keep-alive.yml; do
+          for wf in test.yml keep-alive.yml; do
             gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable"
           done

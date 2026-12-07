@@ -37,7 +37,7 @@ Only the newest major gets repairs. When `2.0.0` is released, 1.x gets no furthe
 The workflow runs on a push to `main` that changes `src/**`, `package.json`, `scripts/build.ts` or `tsconfig.build.json`, and on demand from the Actions tab (Release, Run workflow). Runs are queued one at a time.
 
 1. **pack**: runs the unit tests, chooses the version, writes it into `package.json` and runs `npm pack`, which builds `dist/`. The tarball is uploaded as the `package` artifact.
-2. **verify**, once each on node, bun and deno: installs the tarball into an empty project, as a user would, and runs the live check against that installed package (`LIVE_LIB=<dir> pnpm live-check`, and the same tests under bun and deno). A file missing from the tarball or a broken build fails here, not on users' machines.
+2. **verify**, once each on node, bun and deno: installs the tarball into an empty project, as a user would, and runs the live check against that installed package (`LIVE_LIB=<dir> pnpm test:run --project node --tags-filter="network and !slow"`, and the same tests under bun and deno). A file missing from the tarball or a broken build fails here, not on users' machines.
 3. **publish**, only if every verify passed:
    - publishes the same tarball file to npm under the `latest` dist-tag, with provenance;
    - creates the GitHub release `v<version>`. Its notes say when and on which runtimes the package was checked, list the fill rates from node's run, and list the merged pull requests.
@@ -60,7 +60,7 @@ npm does not let a trusted publisher be added before the package exists, so the 
 2. **Pause releases**: `gh workflow disable release.yml`, so merging the release tooling does not start a release that cannot authenticate yet.
 3. **Merge** the pull request that sets `package.json` to `1.0.0`.
 4. **npm account**: `npm login`, as the account that will own the package, with two-factor authentication on.
-5. **First publish**, from the merge commit: run the tests, `npm pack`, install the tarball into an empty project, run `LIVE_LIB=<dir> pnpm live-check` against it, then `npm publish <tarball> --access public`. A package published from a laptop has no provenance; every later release does.
+5. **First publish**, from the merge commit: run the tests, `npm pack`, install the tarball into an empty project, run `LIVE_LIB=<dir> pnpm test:run --project node --tags-filter="network and !slow"` against it, then `npm publish <tarball> --access public`. A package published from a laptop has no provenance; every later release does.
 6. **Tag** the merge commit `v1.0.0` with a GitHub release, so the next release is `1.0.1`.
 7. **Trusted publisher**:
    ```bash

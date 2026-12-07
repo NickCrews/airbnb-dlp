@@ -1,4 +1,4 @@
-name: Live check
+name: Test
 on:
   schedule:
     - cron: '17 */4 * * *'
@@ -6,36 +6,32 @@ on:
     inputs:
       file_from_run:
         description: >-
-          Files an issue from an earlier live-check run instead of running the
-          live check, e.g. a pull request's run that failed for a reason its
-          change did not cause
+          Files an issue from an earlier run instead of running the tests, e.g.
+          a pull request's run that failed for a reason its change did not cause
         type: string
         default: ''
-      sustained:
-        description: Also run the slow tests, the sustained load, about 1,100 more requests
-        type: boolean
-        default: false
-  # Every pull request runs it, because `live-check (node)` is a required check on main.
+  # Every pull request runs every test: the `test (*)` jobs are required checks on main.
   pull_request:
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: live-check-${{ github.event_name }}-${{ github.ref }}
+  group: test-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   run:
-    name: live-check (${{ matrix.runtime }})
+    name: test (${{ matrix.runtime }})
     # Filing from an earlier run sends nothing to airbnb.com, which may have
     # just answered with a 429.
     if: inputs.file_from_run == ''
-    runs-on: ubuntu-latest
+    # Playwright 1.56 installs Chromium only on Ubuntu up to 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        runtime: [node, bun, deno]
+        runtime: [node, bun, deno, browser]
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
@@ -49,40 +45,33 @@ jobs:
       - if: matrix.runtime == 'deno'
         uses: denoland/setup-deno@v2
         with: { deno-version: 2.9.x }
+      - if: matrix.runtime == 'browser'
+        run: npx playwright install --with-deps chromium
       - name: Fetch earlier runs' fill rates for baselines
         if: matrix.runtime == 'node'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p .live-check/history
-          gh run list --workflow live-check.yml --event schedule --status completed --limit 90 \
+          gh run list --workflow test.yml --event schedule --status completed --limit 90 \
             --json databaseId,createdAt --jq '.[] | select((now - (.createdAt | fromdateiso8601)) < 15*86400) | .databaseId' |
           while read -r id; do
             gh run download "$id" -n live-check-report-node -D ".live-check/history/$id" 2>/dev/null || true
           done
       - name: Run
         env:
-          EVENT: ${{ github.event_name }}
-          SUSTAINED_INPUT: ${{ inputs.sustained }}
-          BASE: ${{ github.event.pull_request.base.sha }}
           LIVE_HISTORY: .live-check/history
         run: |
-          # The slow tests, the sustained load, run on node once a day, on the
-          # 08:17 run, on every pull request that changes src/, or when asked
-          # for. On a pull request they measure a change's pace against
-          # Airbnb's limits before it merges.
-          TAGS='network and not slow'
-          if [ "${{ matrix.runtime }}" = node ]; then
-            if [ "$EVENT" = schedule ] && [ "$(date -u +%H)" = 08 ]; then TAGS=network; fi
-            if [ "$EVENT" = pull_request ] && git diff --name-only "$BASE"...HEAD | grep -q '^src/'; then TAGS=network; fi
-            if [ "$SUSTAINED_INPUT" = true ]; then TAGS=network; fi
-          fi
-          ARGS=(run --tags-filter="$TAGS" --reporter=default --reporter=json)
+          # Node runs every test, the sustained load included. Bun and Deno
+          # run every test but the slow ones: the sustained load measures the
+          # pace, which does not depend on the runtime. The browser runs the
+          # fixture suite in Chromium.
           case "${{ matrix.runtime }}" in
-            node) node node_modules/vitest/vitest.mjs "${ARGS[@]}" ;;
-            bun)  bun --bun node_modules/vitest/vitest.mjs "${ARGS[@]}" ;;
+            node)    node node_modules/vitest/vitest.mjs run --project node --tags-filter='network or !network' ;;
+            bun)     bun --bun node_modules/vitest/vitest.mjs run --project node --tags-filter='!slow' ;;
             # Deno does not resolve pnpm's node_modules layout for vitest, so it fetches the same version itself.
-            deno) deno run -A npm:vitest@5.1.2 "${ARGS[@]}" ;;
+            deno)    deno run -A npm:vitest@5.1.2 run --project node --tags-filter='!slow' ;;
+            browser) node node_modules/vitest/vitest.mjs run --project browser ;;
           esac
       - name: Upload output
         if: always()
@@ -127,7 +116,7 @@ jobs:
         run: |
           case "$SOURCE_RUN" in *[!0-9]*) echo "::error::file_from_run must be a run id"; exit 1 ;; esac
           workflow=$(gh run view "$SOURCE_RUN" --json workflowName --jq .workflowName)
-          if [ "$workflow" != "Live check" ]; then echo "::error::run $SOURCE_RUN is a $workflow run, not a live check"; exit 1; fi
+          if [ "$workflow" != "Test" ]; then echo "::error::run $SOURCE_RUN is a $workflow run, not a Test run"; exit 1; fi
           gh run download "$SOURCE_RUN" --pattern 'live-check-report-*' --dir .live-check/now
           ls -R .live-check/now
       # Issues opened with the default GITHUB_TOKEN start no workflow, so the

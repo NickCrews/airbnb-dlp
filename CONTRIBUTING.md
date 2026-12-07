@@ -15,16 +15,16 @@ Everything in `docs/` is maintainer-only (`.github/CODEOWNERS` gives it an owner
 
 ```bash
 pnpm install
-pnpm test                       # unit and fixture tests: every test not tagged `network`
+pnpm test                       # every test that sends nothing to airbnb.com (= pnpm test:offline)
 pnpm typecheck
 pnpm lint
 pnpm api-check                  # fails if the public API depends on src/implementation/
-pnpm live-check                 # the live check against airbnb.com: about 150 requests
-pnpm live-check:all             # the live check, then a default client's sustained batch: about 1,250 requests
+pnpm test:run                   # every test: about 1,400 requests to airbnb.com, and Chromium
+pnpm test:run --tags-filter="network and !slow"   # the live check without the sustained load: about 150 requests
+pnpm test:run --project browser # the fixture suite in headless Chromium
 pnpm benchmark --base main      # the live check on this tree and on main, measured: about 300 requests
 pnpm record listings            # re-record one product's fixtures from live responses
 pnpm find-operation StaysPdpReviewsQuery   # a GraphQL operation's current hash in airbnb.com's JavaScript
-pnpm test:browser               # the fixture suite in headless Chromium
 ```
 
 ## How the code is laid out

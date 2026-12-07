@@ -12,12 +12,11 @@ import { appendFileSync } from 'node:fs';
 /** The status checks the ruleset requires; a drill's repair must pass the same ones. */
 export const REQUIRED_CHECKS = [
   'checks',
-  'fixtures (node)',
-  'fixtures (bun)',
-  'fixtures (deno)',
-  'fixtures (browser)',
+  'test (node)',
+  'test (bun)',
+  'test (deno)',
+  'test (browser)',
   'path-allowlist',
-  'live-check (node)',
   'benchmark',
 ];
 

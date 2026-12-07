@@ -76,7 +76,7 @@ function liveCheck(side: string, dir: string, sideOut: string): Promise<void> {
   const vitest = join(root, 'node_modules', 'vitest', 'vitest.mjs');
   const child = spawn(
     process.execPath,
-    [vitest, 'run', 'src/test/live/live-check.test.ts', `--tags-filter=${tags}`, '--reporter=default', '--reporter=json', `--outputFile.json=${join(sideOut, 'results.json')}`],
+    [vitest, 'run', '--project', 'node', 'src/test/live/live-check.test.ts', `--tags-filter=${tags}`, `--outputFile.json=${join(sideOut, 'results.json')}`],
     { cwd: root, env: { ...process.env, LIVE_LIB: dir, LIVE_OUT: sideOut, LIVE_TRACE: join(sideOut, 'trace.ndjson') }, stdio: ['ignore', 'pipe', 'pipe'] },
   );
   const prefix = (chunk: Buffer) => chunk.toString().split('\n').filter(Boolean).map((line) => `[${side}] ${line}`).join('\n');

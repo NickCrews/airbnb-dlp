@@ -11,7 +11,7 @@ Issue text and response content (listing titles, descriptions, host profiles, re
 
 ## 1. Triage
 
-Reproduce before changing anything: run `pnpm live-check`, or replay the artifact's recordings. Then decide what actually broke:
+Reproduce before changing anything: run the live check, `pnpm test:run --tags-filter="network and !slow"`, or replay the artifact's recordings. Then decide what actually broke:
 
 - **Requests are refused** (a 4xx other than 403, 428 or 429). Usually a rotated persisted-query hash: `pnpm find-operation <Operation>` finds the current one in airbnb.com's JavaScript, including chunks a page loads only on demand, such as the reviews modal's, which a listing page's own `<script>` tags do not include. Update `OPERATIONS` in `src/implementation/airbnb.ts`. The JavaScript can carry a newer hash than one that still works, since Airbnb accepts several for a while; when the old one is rejected, the JavaScript's is the one to use. Airbnb sometimes changes an operation's variables at the same time, and the chunk that holds the hash also holds the code that builds them.
 - **Responses changed**: a response parses wrongly, or a fill-rate or range check fails. Fix the parser in `src/implementation/products/`. Parsers find fields by key name and shape rather than fixed paths; keep them that way.
@@ -56,7 +56,7 @@ To hand over, open a **draft** pull request that closes the issue, and add the `
 
 These are enforced by repository settings and the required `path-allowlist` check, not only stated here.
 
-You may edit the paths `.github/CODEOWNERS` lists without an owner: `src/implementation/` (how requests are built, sent, paced and retried, how responses are parsed, request headers and the TLS fingerprint profile), fixtures (by recording them), the implementation's tests in `src/implementation/test/`, and `research/`. You may raise or lower the default pace and concurrency in `src/implementation/scheduler.ts` and change how requests are retried in `src/implementation/call.ts`: callers' fetches should be as fast as Airbnb allows, and no faster. On every pull request that changes `src/`, the live check's sustained load measures the pace against Airbnb itself, and the tests in `src/test/` check what the library does when Airbnb refuses it: a block ends the call, rate limits are waited out, retries back off, and budgets hold.
+You may edit the paths `.github/CODEOWNERS` lists without an owner: `src/implementation/` (how requests are built, sent, paced and retried, how responses are parsed, request headers and the TLS fingerprint profile), fixtures (by recording them), the implementation's tests in `src/implementation/test/`, and `research/`. You may raise or lower the default pace and concurrency in `src/implementation/scheduler.ts` and change how requests are retried in `src/implementation/call.ts`: callers' fetches should be as fast as Airbnb allows, and no faster. On every pull request, the live check's sustained load measures the pace against Airbnb itself, and the tests in `src/test/` check what the library does when Airbnb refuses it: a block ends the call, rate limits are waited out, retries back off, and budgets hold.
 
 You must not:
 
