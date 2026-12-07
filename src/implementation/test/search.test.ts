@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { inBox, seedBands, splitBand, splitBox, unwrapBox } from '../products/search.ts';
 import { nodeId } from '../airbnb.ts';
 import { fakeTransport, graphqlVariables, ok, testClient } from './helpers.ts';
-import type { TransportRequest } from '../../types.ts';
+import type { Amenity, TransportRequest } from '../../types.ts';
 
 describe('geometry', () => {
   it('splits a box crossing the antimeridian into two', () => {
@@ -151,7 +151,7 @@ describe('search', () => {
 
   it('rejects an unknown amenity', async () => {
     const t = fakeTransport(fakeSearch([]));
-    const outcome = await testClient(t).search([{ area: { bbox: { south: 1, north: 1.01, west: 1, east: 1.01 } }, amenities: ['jacuzzi-ish'] }]).outcome();
+    const outcome = await testClient(t).search([{ area: { bbox: { south: 1, north: 1.01, west: 1, east: 1.01 } }, amenities: ['jacuzzi-ish' as Amenity] }]).outcome();
     expect(outcome.incomplete[0]?.error.category).toBe('RequestRejected');
   });
 });

@@ -1,5 +1,5 @@
 import type { AirbnbError, ErrorCategory } from './errors.ts';
-import type { PROPERTY_TYPES, ROOM_TYPES } from './reference.ts';
+import type { AMENITIES, PROPERTY_TYPES, ROOM_TYPES } from './reference.ts';
 
 /**
  * A decimal string: newer ids have 19 digits, beyond a JS number's precision.
@@ -221,8 +221,8 @@ export type RoomType = (typeof ROOM_TYPES)[number];
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
 /** Search filters property types in only four groups. */
 export type PropertyGroup = 'house' | 'guesthouse' | 'apartment' | 'hotel';
-/** Library names for Airbnb's numeric amenity ids, e.g. 'wifi' (4), 'kitchen' (8), 'hot_tub' (25). See AMENITIES. */
-export type Amenity = string;
+/** An amenity search can filter on. See AMENITIES. */
+export type Amenity = (typeof AMENITIES)[number];
 
 /**
  * One listing found by one query, streamed as found. Each listing appears once
