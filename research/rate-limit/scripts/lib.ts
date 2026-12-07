@@ -11,7 +11,7 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { makeCreateClient } from '../../../src/client.ts';
+import { makeCreateClient } from '../../../src/implementation/client.ts';
 import { replayTransport, type Recording } from '../../../src/testing/index.ts';
 import type { Clock, SearchQuery } from '../../../src/types.ts';
 

@@ -10,7 +10,7 @@
       "rules": { "airbnb-dlp/no-ambient-io": "error" }
     },
     {
-      "files": ["src/defaults.ts", "src/testing/**", "src/transport/**"],
+      "files": ["src/defaults.ts", "src/testing/**", "src/implementation/transport/**", "src/test/**", "src/implementation/test/**"],
       "rules": { "airbnb-dlp/no-ambient-io": "off" }
     }
   ]

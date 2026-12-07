@@ -5,8 +5,8 @@
  * caller filtering on it may get results Airbnb did not filter. An id the panel
  * offers that we lack is a notice: adding it changes the public contract.
  */
-import { AMENITY_IDS } from '../../src/products/search.ts';
-import { asArray, asString, isRecord, objects } from '../../src/json.ts';
+import { AMENITY_IDS } from '../../src/implementation/products/search.ts';
+import { asArray, asString, isRecord, objects } from '../../src/implementation/json.ts';
 import type { Recording } from '../../src/testing/index.ts';
 import type { Failure } from './contract.ts';
 

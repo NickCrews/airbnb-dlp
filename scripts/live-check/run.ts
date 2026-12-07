@@ -20,7 +20,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { bookableStays, createClient } from '../../src/entry-native.ts';
-import { impitTransport } from '../../src/transport/impit.ts';
+import { impitTransport } from '../../src/implementation/transport/impit.ts';
 import { type Library, liveCheck } from './check.ts';
 import { loadHistory } from './contract.ts';
 

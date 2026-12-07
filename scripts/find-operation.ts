@@ -15,8 +15,8 @@
  * Prints the hash and the chunk it came from, or the closest names found.
  * Exit code 1 when the operation is not found.
  */
-import { impitTransport } from '../src/transport/impit.ts';
-import { HTML_HEADERS } from '../src/identity.ts';
+import { impitTransport } from '../src/implementation/transport/impit.ts';
+import { HTML_HEADERS } from '../src/implementation/identity.ts';
 
 const [operation, ...rest] = process.argv.slice(2);
 if (!operation || operation.startsWith('--')) throw new Error('usage: find-operation.ts <OperationName> [--max-chunks <n>]');

@@ -8,7 +8,7 @@ import type { AirbnbError, ErrorCategory } from '../../src/errors.ts';
 import { header, isChallenge } from '../../src/classify.ts';
 import { recordingTransport, type Recording } from '../../src/testing/index.ts';
 import type { BBox, Calendar, Client, ClientOptions, Listing, Outcome, PropertyType, Result, SearchHit, SearchQuery, Stay, TraceEvent, Transport } from '../../src/types.ts';
-import { inBox } from '../../src/products/search.ts';
+import { inBox } from '../../src/implementation/products/search.ts';
 import { safeToday, addDays } from '../../src/dates.ts';
 import { type Area, type Failure, type Report, loadContract, sampleEvenly } from './contract.ts';
 import { checkFillRates, fillRates } from './fill-rates.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLineItem, parsePrice } from '../src/products/price.ts';
+import { parseLineItem, parsePrice } from '../products/price.ts';
 
 const usd = (amount: number) => ({ amount, currency: 'USD' });
 const item = (description: string, priceString: string, extra: Record<string, unknown> = {}) => parseLineItem({ description, priceString, ...extra }, 'USD');

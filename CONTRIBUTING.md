@@ -9,7 +9,7 @@
 - [docs/release.md](docs/release.md): how versioning and releases work.
 - [docs/maintainer-setup.md](docs/maintainer-setup.md): one-time repository setup.
 
-Everything in `docs/` is maintainer-only (it is in `contract/protected-paths.json`).
+Everything in `docs/` is maintainer-only (`.github/CODEOWNERS` gives it an owner).
 
 ## Commands
 
@@ -18,21 +18,26 @@ pnpm install
 pnpm test                       # unit and fixture tests
 pnpm typecheck
 pnpm lint
-pnpm api-snapshot               # fails if the public API changed
+pnpm api-check                  # fails if the public API depends on src/implementation/
 pnpm live-check --small         # live run against airbnb.com: about 55 requests
 pnpm live-check --sustained     # the full live run, then a default client's sustained batch: about 1,250 requests
 pnpm benchmark --base main      # the live check on this tree and on main, measured: about 110 requests
 pnpm record listings            # re-record one product's fixtures from live responses
 pnpm find-operation StaysPdpReviewsQuery   # a GraphQL operation's current hash in airbnb.com's JavaScript
-node test/run-fixtures.ts       # the fixture suite outside vitest (also: bun, deno run -A)
+node src/test/run-fixtures.ts   # the fixture suite outside vitest (also: bun, deno run -A)
 ```
 
 ## How the code is laid out
 
-- `src/products/` has one module per data product: search, listing, calendar, price quote, reviews. Each hides how it gets its data.
-- `src/airbnb.ts` builds requests: the API key, persisted-query hashes (`OPERATIONS`) and the GraphQL request shape.
-- `src/call.ts` runs a bulk call: budget, retries, buffering and the Batch object.
-- `src/classify.ts` sorts failures into categories. `src/identity.ts` holds headers, and `src/scheduler.ts` the default pace. `src/transport/` holds the TLS fingerprint.
+- The modules directly in `src/` are the public API: `index.ts` and `entry-native.ts` (the entry points, which wrap the implementation), `types.ts`, `errors.ts`, `reference.ts`, `stays.ts`, `dates.ts` and `testing/`. Also here: `classify.ts`, which sorts failures into categories, and `defaults.ts`, the system clock. All of it is maintainer-only.
+- `src/implementation/` is everything the repair agent may change:
+  - `products/` has one module per data product: search, listing, calendar, price quote, reviews. Each hides how it gets its data.
+  - `airbnb.ts` builds requests: the API key, persisted-query hashes (`OPERATIONS`) and the GraphQL request shape.
+  - `call.ts` runs a bulk call: budget, retries, buffering and the Batch object.
+  - `identity.ts` holds headers, `scheduler.ts` the default pace, and `transport/` the TLS fingerprint.
+  - `test/` tests these parts.
+- `src/test/` checks what the library promises through its public API: how it behaves when Airbnb refuses it, the fixture suite and the public helpers. Maintainer-only.
+- `test/` tests the repository's tooling: the live check, the path allowlist, the API check, the benchmark, drills and releases. Maintainer-only.
 - `fixtures/<product>/<area>.json.gz` are complete recorded exchanges, written only by `pnpm record`.
 - `research/` holds what is known about how Airbnb behaves, and the tools to measure it again. Nothing in `src/` or `test/` depends on it.
 

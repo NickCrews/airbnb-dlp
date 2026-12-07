@@ -3,7 +3,7 @@
  * a primary line with the displayed (rounded) total and a breakdown of line items.
  */
 import { asArray, asRecord, asString, parseAmount } from '../json.ts';
-import type { DiscountType, FeeType, LineItem, Money, Price } from '../types.ts';
+import type { DiscountType, FeeType, LineItem, Money, Price } from '../../types.ts';
 
 /**
  * The displayed total from a price line. A DiscountedDisplayPriceLine has

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { makeCreateClient } from '../src/client.ts';
-import type { ClientOptions, Transport, TransportRequest, TransportResponse } from '../src/types.ts';
-import { instantClock } from './fixture-suite.ts';
+import { makeCreateClient } from '../client.ts';
+import type { ClientOptions, Transport, TransportRequest, TransportResponse } from '../../types.ts';
+import { instantClock } from '../../test/fixture-suite.ts';
 
 export const createClient = makeCreateClient(null);
 
@@ -44,7 +44,7 @@ export function requestedListing(req: TransportRequest): string | null {
 }
 
 const listingFixture = (area: string) =>
-  JSON.parse(gunzipSync(readFileSync(new URL(`../fixtures/listings/${area}.json.gz`, import.meta.url))).toString()) as {
+  JSON.parse(gunzipSync(readFileSync(new URL(`../../../fixtures/listings/${area}.json.gz`, import.meta.url))).toString()) as {
     recordings: { request: { url: string }; response: { body: string } }[];
   };
 const recordedBody = (area: string) => listingFixture(area).recordings.find((r) => r.request.url.includes('/StaysPdpSections/'))!.response.body;

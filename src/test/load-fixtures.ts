@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import type { Fixture } from './fixture-suite.ts';
 
 export function loadFixtures(): Fixture[] {
-  const root = new URL('../fixtures/', import.meta.url);
+  const root = new URL('../../fixtures/', import.meta.url);
   const fixtures: Fixture[] = [];
   for (const dir of readdirSync(root)) {
     if (!statSync(new URL(dir, root)).isDirectory()) continue;

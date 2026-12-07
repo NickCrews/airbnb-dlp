@@ -1,34 +1,12 @@
-# Every maintainer-only path, the same list as contract/protected-paths.json.
-# Code-owner review is required only for these. A repair agent's pull request
-# that touches one fails the path-allowlist check, so only a hand-over draft
-# does. AGENTS.md and CLAUDE.md do not exist; listing them stops a repair from
-# adding agent instructions.
+# The maintainer owns everything except the paths listed below without an
+# owner (the last matching line wins). Those are the paths the repair agent may
+# edit: scripts/path-check.ts reads this file, from the pull request's base,
+# and fails an agent pull request that touches any other path.
+#
+# Use only `*`, `/dir/` and `/file` patterns; the check refuses any other.
 
-/contract/ @NickCrews
-/.github/ @NickCrews
-/AGENTS.md @NickCrews
-/CLAUDE.md @NickCrews
-/docs/ @NickCrews
-/package.json @NickCrews
-/pnpm-lock.yaml @NickCrews
-/pnpm-workspace.yaml @NickCrews
-/.npmrc @NickCrews
-/scripts/live-check/ @NickCrews
-/scripts/drill/ @NickCrews
-/scripts/path-check.ts @NickCrews
-/scripts/api-snapshot.ts @NickCrews
-/scripts/build.ts @NickCrews
-/scripts/release/ @NickCrews
-/lint/ @NickCrews
-/.oxlintrc.json @NickCrews
-/tsconfig.json @NickCrews
-/tsconfig.build.json @NickCrews
-/src/classify.ts @NickCrews
-/src/defaults.ts @NickCrews
-/src/types.ts @NickCrews
-/src/public.ts @NickCrews
-/src/errors.ts @NickCrews
-/src/index.ts @NickCrews
-/src/entry-native.ts @NickCrews
-/LICENSE @NickCrews
-/.github/CODEOWNERS @NickCrews
+* @NickCrews
+
+/src/implementation/
+/fixtures/
+/research/

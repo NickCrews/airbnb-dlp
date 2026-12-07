@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { inBox, seedBands, splitBand, splitBox, unwrapBox } from '../src/products/search.ts';
-import { nodeId } from '../src/airbnb.ts';
+import { inBox, seedBands, splitBand, splitBox, unwrapBox } from '../products/search.ts';
+import { nodeId } from '../airbnb.ts';
 import { fakeTransport, graphqlVariables, ok, testClient } from './helpers.ts';
-import type { Amenity, TransportRequest } from '../src/types.ts';
+import type { Amenity, TransportRequest } from '../../types.ts';
 
 describe('geometry', () => {
   it('splits a box crossing the antimeridian into two', () => {

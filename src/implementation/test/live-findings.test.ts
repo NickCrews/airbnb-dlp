@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parsePrice } from '../src/products/price.ts';
-import { parseReviewCountLabel } from '../src/products/search.ts';
+import { parsePrice } from '../products/price.ts';
+import { parseReviewCountLabel } from '../products/search.ts';
 import { fakeTransport, ok, testClient } from './helpers.ts';
 
 describe('price totals', () => {

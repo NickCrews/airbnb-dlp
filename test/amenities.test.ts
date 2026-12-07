@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkAmenities, isSearchResponse, panelAmenities } from '../scripts/live-check/amenities.ts';
-import { AMENITY_IDS } from '../src/products/search.ts';
+import { AMENITY_IDS } from '../src/implementation/products/search.ts';
 import type { Recording } from '../src/testing/index.ts';
-import { loadFixtures } from './load-fixtures.ts';
+import { loadFixtures } from '../src/test/load-fixtures.ts';
 
 describe("search's amenity ids", () => {
   const searches = loadFixtures().filter((f) => f.product === 'search');

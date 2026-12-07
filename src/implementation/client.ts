@@ -1,13 +1,13 @@
 import type { ClientContext } from './call.ts';
 import { startBatch, startResultBatch } from './call.ts';
 import { DEFAULT_BUCKET_CAPACITY, DEFAULT_BUCKET_REFILL_PER_SECOND, DEFAULT_CONCURRENCY, Scheduler } from './scheduler.ts';
-import { systemClock, systemRandom } from './defaults.ts';
+import { systemClock, systemRandom } from '../defaults.ts';
 import { DEFAULT_MONTHS, fetchCalendar } from './products/calendar.ts';
 import { fetchListing } from './products/listing.ts';
 import { fetchPriceQuote } from './products/priceQuote.ts';
 import { fetchReviews } from './products/reviews.ts';
 import { runSearch } from './products/search.ts';
-import type { Client, ClientOptions, Transport } from './types.ts';
+import type { Client, ClientOptions, Transport } from '../types.ts';
 
 
 function lower(value: number | undefined, ceiling: number, name: string): number {

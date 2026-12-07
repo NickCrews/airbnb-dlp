@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { Scheduler } from '../src/scheduler.ts';
-import { manualClock } from '../src/testing/index.ts';
-import type { Clock } from '../src/types.ts';
+import { Scheduler } from '../scheduler.ts';
+import { manualClock } from '../../testing/index.ts';
+import type { Clock } from '../../types.ts';
 import { fakeTransport, ok, testClient } from './helpers.ts';
 
 const tick = () => new Promise((r) => setImmediate(r));

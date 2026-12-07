@@ -1,4 +1,4 @@
-import type { Clock } from './types.ts';
+import type { Clock } from '../types.ts';
 
 interface Waiter {
   resolve(release: () => void): void;
@@ -14,7 +14,7 @@ interface Waiter {
  * speeding up until refused: a bucket of DEFAULT_BUCKET_CAPACITY starts, refilled
  * at DEFAULT_BUCKET_REFILL_PER_SECOND, with at most DEFAULT_CONCURRENCY in
  * flight: at most about 80 starts in any 12 seconds and 1,030 in any 5 minutes
- * (test/pace.test.ts). Callers can only lower them.
+ * (src/implementation/test/pace.test.ts). Callers can only lower them.
  */
 export const DEFAULT_BUCKET_CAPACITY = 40;
 export const DEFAULT_BUCKET_REFILL_PER_SECOND = 3.3;

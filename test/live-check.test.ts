@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bookableStays } from '../src/index.ts';
 import { liveCheck } from '../scripts/live-check/check.ts';
-import { createClient, fakeTransport } from './helpers.ts';
+import { createClient, fakeTransport } from '../src/implementation/test/helpers.ts';
 
 /** The safety net's response, as recorded from a GitHub runner. */
 const SAFETY_NET = {

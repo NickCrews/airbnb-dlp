@@ -152,13 +152,21 @@ export interface Batch<I, T> {
 export interface Outcome<I> {
   /** What ended the call early: a BlockedError, an abort, or null. */
   error: AirbnbError | null;
-  /** Each input not fully covered, and why: not attempted, failed, or a search cut short. Empty when every input completed. */
+  /**
+   * Each input the call read but did not fully cover, and why: not attempted, failed, or a search cut short.
+   * Empty when every input read completed. Inputs left unread when the call ended early are not listed.
+   */
   incomplete: { input: I; error: AirbnbError }[];
   /** Requests made to Airbnb, retries included. */
   requests: number;
 }
 
-/** Every input of a non-search call yields exactly one Result, including inputs never attempted ('BudgetExhausted'). */
+/**
+ * Every input a non-search call reads yields exactly one Result, including inputs past maxRequests or
+ * maxDurationMs, which are read but never attempted ('BudgetExhausted'). A call that ends early (outcome.error
+ * is a block or an abort) stops reading its inputs, so inputs after that point yield no Result. Inputs may be
+ * a stream that never ends.
+ */
 export type Result<I, T> = { input: I; ok: true; value: T } | { input: I; ok: false; error: AirbnbError };
 
 export interface CallOptions {

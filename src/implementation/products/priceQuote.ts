@@ -1,10 +1,10 @@
 import { graphql, nodeId } from '../airbnb.ts';
 import type { Call } from '../call.ts';
-import { AirbnbError } from '../errors.ts';
+import { AirbnbError } from '../../errors.ts';
 import { ShapeError } from '../parse-errors.ts';
 import { asRecord, asString, isRecord } from '../json.ts';
 import { parsePrice } from './price.ts';
-import type { Price, Stay } from '../types.ts';
+import type { Price, Stay } from '../../types.ts';
 
 export function priceQuoteVariables(stay: Stay): Record<string, unknown> {
   const dates = { startDate: stay.checkIn, endDate: stay.checkOut };
