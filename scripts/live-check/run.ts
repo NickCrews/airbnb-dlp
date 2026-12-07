@@ -38,7 +38,7 @@ const outDir = flag('--out') ?? '.live-check';
 async function loadPackage(dir: string): Promise<Library> {
   const url = (path: string) => pathToFileURL(resolve(dir, path)).href;
   const entry = await import(url('dist/entry-native.js'));
-  const transport = await import(url('dist/transport/impit.js'));
+  const transport = await import(url('dist/implementation/transport/impit.js'));
   return { createClient: entry.createClient, bookableStays: entry.bookableStays, impitTransport: transport.impitTransport };
 }
 

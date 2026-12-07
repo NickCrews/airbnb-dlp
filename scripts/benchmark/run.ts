@@ -73,7 +73,7 @@ function checkout(source: string): { dir: string; commit: string | null } {
 
 async function load(dir: string): Promise<Library> {
   const entry = await import(pathToFileURL(join(dir, 'src', 'entry-native.ts')).href);
-  const transport = await import(pathToFileURL(join(dir, 'src', 'transport', 'impit.ts')).href);
+  const transport = await import(pathToFileURL(join(dir, 'src', 'implementation', 'transport', 'impit.ts')).href);
   return { createClient: entry.createClient, bookableStays: entry.bookableStays, impitTransport: transport.impitTransport };
 }
 

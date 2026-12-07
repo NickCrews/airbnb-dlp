@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "noEmit": false, "rootDir": "src", "types": [] , "lib": ["ES2023", "DOM"]},
-  "include": ["src"],
-  "exclude": ["src/test", "src/implementation/test"]
+  "compilerOptions": { "noEmit": false, "rootDir": "src", "types": [], "lib": ["ES2023", "DOM"] },
+  "include": [],
+  "files": ["src/index.ts", "src/entry-native.ts", "src/testing/index.ts"]
 }
