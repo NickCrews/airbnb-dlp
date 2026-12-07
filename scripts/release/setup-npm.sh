@@ -303,7 +303,7 @@ else
   [[ -f "$TARBALL" ]] || fail "Expected $TARBALL. Is package.json's version $FIRST_VERSION at ${SHA:0:12}?"
   mkdir "$WORK/consumer"
   (cd "$WORK/consumer" && npm init -y >/dev/null && npm install --silent "$TARBALL")
-  (cd "$WORK/src" && LIVE_LIB="$WORK/consumer/node_modules/$PACKAGE" LIVE_OUT="$WORK/out" pnpm test:run --project node --tags-filter="network and !slow" --outputFile.json="$WORK/out/results.json") \
+  (cd "$WORK/src" && LIVE_LIB="$WORK/consumer/node_modules/$PACKAGE" LIVE_OUT="$WORK/out" pnpm test:run --project node --tags-filter="network and !heavy" --outputFile.json="$WORK/out/results.json") \
     || fail "The live check failed against the tarball; see $WORK/out/log.txt. Nothing was published."
   printf '  %s✓ passed%s the live check against %s\n' "$GREEN" "$RESET" "$TARBALL"
 fi

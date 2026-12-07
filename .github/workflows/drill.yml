@@ -40,7 +40,7 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:run --project node --tags-filter="network and !slow"
+      - run: pnpm test:run --project node --tags-filter="network and !heavy"
       - if: always()
         run: |
           {
@@ -92,7 +92,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Live check on the broken branch
-        run: pnpm test:run --project node --tags-filter="network and !slow" || true
+        run: pnpm test:run --project node --tags-filter="network and !heavy" || true
       - name: Expected category reported
         id: verdict
         run: |
@@ -156,7 +156,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Live check on the repaired branch
         run: |
-          if pnpm test:run --project node --tags-filter="network and !slow"; then
+          if pnpm test:run --project node --tags-filter="network and !heavy"; then
             printf '### Verification\n\nThe live check passes on the repaired branch.\n' >> "$GITHUB_STEP_SUMMARY"
           else
             printf '### Verification\n\nFAIL: the live check still fails on the repaired branch; see the drill-verify artifact.\n' >> "$GITHUB_STEP_SUMMARY"

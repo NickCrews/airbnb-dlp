@@ -12,7 +12,7 @@
  *              Without it the result has no speed ratio.
  * --order      which runs first; the workflow alternates it across runners so
  *              neither side always gets the fresher IP address.
- * --sustained  run the live check's slow tests, its sustained load, on each side too.
+ * --sustained  run the live check's heavy tests, its sustained load, on each side too.
  * --out        default .benchmark. Writes benchmark.json, summary.md, and for
  *              each side a <side>/ directory: the live check's output
  *              (results.json, log.txt, fill rates) and trace.ndjson.
@@ -72,7 +72,7 @@ function checkout(source: string): { dir: string; commit: string | null } {
 
 /** Runs this checkout's live check on the library in `dir`, printing its output with the side's name. */
 function liveCheck(side: string, dir: string, sideOut: string): Promise<void> {
-  const tags = args.includes('--sustained') ? 'network' : 'network and not slow';
+  const tags = args.includes('--sustained') ? 'network' : 'network and !heavy';
   const vitest = join(root, 'node_modules', 'vitest', 'vitest.mjs');
   const child = spawn(
     process.execPath,

@@ -14,7 +14,7 @@ export default {
   test: {
     tags: [
       { name: 'network', description: 'Sends requests to airbnb.com.', timeout: 10 * 60_000, retry: 0 },
-      { name: 'slow', description: 'Takes more than 5 minutes.', timeout: 30 * 60_000, priority: 1 },
+      { name: 'heavy', description: 'Sends about 1,100 requests, near the volume at which Airbnb refuses an IP address that goes too fast.', timeout: 30 * 60_000, priority: 1 },
     ],
     // A bare `vitest`, as an editor runs it, sends nothing to airbnb.com.
     tagsFilter: ['!network'],

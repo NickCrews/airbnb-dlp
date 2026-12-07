@@ -4,12 +4,12 @@ How each promise in [contract.md](contract.md), and each limit on the repair age
 
 ## Tests
 
-Every test is a vitest test. Tags in `vitest.config.ts` say what a test does: `network` sends requests to airbnb.com, and `slow` takes more than 5 minutes. Projects say where it runs: `node` runs every test file, and `browser` runs the fixture suite again in headless Chromium.
+Every test is a vitest test. Tags in `vitest.config.ts` say what a test does: `network` sends requests to airbnb.com, and `heavy` sends enough of them to risk Airbnb refusing the IP address. Projects say where it runs: `node` runs every test file, and `browser` runs the fixture suite again in headless Chromium.
 
 - `pnpm test` (the same as `pnpm test:offline`) runs the `node` project without `network`: nothing is sent to airbnb.com, so it is safe to run as often as you like.
-- `pnpm test:run` runs everything, both projects and every tag. Narrow it with vitest's own options, which it passes on: `pnpm test:run --tags-filter="network and !slow"` runs the live check without the sustained load, about 150 requests, and `pnpm test:run --project browser` runs the fixture suite in Chromium.
+- `pnpm test:run` runs everything, both projects and every tag. Narrow it with vitest's own options, which it passes on: `pnpm test:run --tags-filter="network and !heavy"` runs the live check without the sustained load, about 150 requests, and `pnpm test:run --project browser` runs the fixture suite in Chromium.
 
-CI runs every test on every pull request and every four hours on `main` (`.github/workflows/test.yml`, the required checks `test (<runtime>)`): Node runs everything; Bun and Deno run everything but the slow tests, since the sustained load measures the pace, which does not depend on the runtime; and `test (browser)` runs the `browser` project. Each runner is used once, so a runner Airbnb refuses costs only that run.
+CI runs every test on every pull request and every four hours on `main` (`.github/workflows/test.yml`, the required checks `test (<runtime>)`): Node runs everything; Bun and Deno run everything but the heavy tests, since the sustained load measures the pace, which does not depend on the runtime; and `test (browser)` runs the `browser` project. Each runner is used once, so a runner Airbnb refuses costs only that run.
 
 The test files are in three sets:
 
@@ -23,9 +23,9 @@ Fixtures in `fixtures/<product>/<area>.json.gz` are complete exchanges recorded 
 
 ## Live check
 
-The live check runs the library against airbnb.com in the reference areas (`contract/reference-areas.ts`). It is one vitest file, `src/test/live/live-check.test.ts`, whose tests run in order through one client at the library's defaults; each test holds its own threshold, and each call caps its requests with `maxRequests`. Once Airbnb blocks the run, nothing more is sent and every later test is skipped, so the block is the one failure reported. Without its slow tests it sends about 150 requests. A scheduled run that fails opens an issue for the repair agent; see [autorepair.md](autorepair.md).
+The live check runs the library against airbnb.com in the reference areas (`contract/reference-areas.ts`). It is one vitest file, `src/test/live/live-check.test.ts`, whose tests run in order through one client at the library's defaults; each test holds its own threshold, and each call caps its requests with `maxRequests`. Once Airbnb blocks the run, nothing more is sent and every later test is skipped, so the block is the one failure reported. Without its heavy tests it sends about 150 requests. A scheduled run that fails opens an issue for the repair agent; see [autorepair.md](autorepair.md).
 
-The one slow set is the sustained load: a default client's batch of 500 listings and 500 calendars, about 1,100 requests, past the volume where Airbnb refuses an IP address that goes too fast. It runs on Node in every CI run, so a change's pace is measured against Airbnb before it merges.
+The one heavy set is the sustained load: a default client's batch of 500 listings and 500 calendars, about 1,100 requests, past the volume where Airbnb refuses an IP address that goes too fast. It runs on Node in every CI run, so a change's pace is measured against Airbnb before it merges.
 
 The live check uses the library through its public entry point, with two exceptions: it sends requests through the implementation's own transport (`src/implementation/transport/impit.ts`), so it checks the TLS fingerprint users get, and it checks search's amenity ids (`AMENITY_IDS` in `src/implementation/products/search.ts`) against the filter panel in Airbnb's search responses. `LIVE_LIB=<dir>` points it at another build: a package directory with `dist/`, or a checkout with `src/`.
 
@@ -41,7 +41,7 @@ The benchmark runs the live check, so "works" means the same thing in both: an i
 
 - Locally: `pnpm benchmark` measures this working tree, uncommitted changes included. `--base main` (or any git ref or directory) also measures the base on the same machine and reports a speed ratio: base time / candidate time, so above 1 is faster. Results go to `.benchmark/`: `benchmark.json`, `summary.md`, and for each side a `<side>/` directory with its live check's output and its trace (`trace.ndjson`).
 - On several IP addresses: push a branch, then `gh workflow run benchmark.yml --ref main -f candidate=<branch, SHA or PR number>`. Five runners each run `pnpm benchmark --base main` and a last job merges them and applies `contract/benchmark.ts`. Read the result with `gh run download <run id> -n benchmark-merged`.
-- Pacing: `--sustained` (on the runners, `-f sustained=true`) adds the live check's slow tests, the sustained load, to each side. A pull request that changes `src/implementation/scheduler.ts`, `src/implementation/call.ts`, `src/implementation/client.ts` or `src/implementation/transport/` gets it on the runners without asking.
+- Pacing: `--sustained` (on the runners, `-f sustained=true`) adds the live check's heavy tests, the sustained load, to each side. A pull request that changes `src/implementation/scheduler.ts`, `src/implementation/call.ts`, `src/implementation/client.ts` or `src/implementation/transport/` gets it on the runners without asking.
 
 Iterate locally; benchmark on the runners once a change looks right. One run on one machine shows whether something works, not whether it is stable. Every pull request into `main` runs the five-runner benchmark as the required `benchmark` check.
 

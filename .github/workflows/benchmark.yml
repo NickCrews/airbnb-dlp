@@ -15,7 +15,7 @@
 # required check: a repair that works but runs much slower does not merge. On
 # any other pull request that job is skipped, which counts as passing. When the
 # pull request changes how requests are paced, sent or retried, each side also
-# runs the live check's slow tests, its sustained load.
+# runs the live check's heavy tests, its sustained load.
 name: Benchmark
 on:
   workflow_dispatch:

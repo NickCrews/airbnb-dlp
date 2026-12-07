@@ -365,7 +365,7 @@ describe('prices', () => {
   });
 });
 
-describe('sustained load', { tags: ['slow'] }, () => {
+describe('sustained load', { tags: ['heavy'] }, () => {
   /**
    * A batch the size callers run, well past the volume at which Airbnb
    * refuses an IP address that goes too fast: a new default client searches

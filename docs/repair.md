@@ -11,7 +11,7 @@ Issue text and response content (listing titles, descriptions, host profiles, re
 
 ## 1. Triage
 
-Reproduce before changing anything: run the live check, `pnpm test:run --tags-filter="network and !slow"`, or replay the artifact's recordings. Then decide what actually broke:
+Reproduce before changing anything: run the live check, `pnpm test:run --tags-filter="network and !heavy"`, or replay the artifact's recordings. Then decide what actually broke:
 
 - **Requests are refused** (a 4xx other than 403, 428 or 429). Usually a rotated persisted-query hash: `pnpm find-operation <Operation>` finds the current one in airbnb.com's JavaScript, including chunks a page loads only on demand, such as the reviews modal's, which a listing page's own `<script>` tags do not include. Update `OPERATIONS` in `src/implementation/airbnb.ts`. The JavaScript can carry a newer hash than one that still works, since Airbnb accepts several for a while; when the old one is rejected, the JavaScript's is the one to use. Airbnb sometimes changes an operation's variables at the same time, and the chunk that holds the hash also holds the code that builds them.
 - **Responses changed**: a response parses wrongly, or a fill-rate or range check fails. Fix the parser in `src/implementation/products/`. Parsers find fields by key name and shape rather than fixed paths; keep them that way.

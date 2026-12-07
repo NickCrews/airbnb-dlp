@@ -20,7 +20,7 @@ pnpm typecheck
 pnpm lint
 pnpm api-check                  # fails if the public API depends on src/implementation/
 pnpm test:run                   # every test: about 1,400 requests to airbnb.com, and Chromium
-pnpm test:run --tags-filter="network and !slow"   # the live check without the sustained load: about 150 requests
+pnpm test:run --tags-filter="network and !heavy"   # the live check without the sustained load: about 150 requests
 pnpm test:run --project browser # the fixture suite in headless Chromium
 pnpm benchmark --base main      # the live check on this tree and on main, measured: about 300 requests
 pnpm record listings            # re-record one product's fixtures from live responses

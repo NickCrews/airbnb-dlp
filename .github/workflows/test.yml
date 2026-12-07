@@ -63,14 +63,14 @@ jobs:
           LIVE_HISTORY: .live-check/history
         run: |
           # Node runs every test, the sustained load included. Bun and Deno
-          # run every test but the slow ones: the sustained load measures the
+          # run every test but the heavy ones: the sustained load measures the
           # pace, which does not depend on the runtime. The browser runs the
           # fixture suite in Chromium.
           case "${{ matrix.runtime }}" in
             node)    node node_modules/vitest/vitest.mjs run --project node --tags-filter='network or !network' ;;
-            bun)     bun --bun node_modules/vitest/vitest.mjs run --project node --tags-filter='!slow' ;;
+            bun)     bun --bun node_modules/vitest/vitest.mjs run --project node --tags-filter='!heavy' ;;
             # Deno does not resolve pnpm's node_modules layout for vitest, so it fetches the same version itself.
-            deno)    deno run -A npm:vitest@5.1.2 run --project node --tags-filter='!slow' ;;
+            deno)    deno run -A npm:vitest@5.1.2 run --project node --tags-filter='!heavy' ;;
             browser) node node_modules/vitest/vitest.mjs run --project browser ;;
           esac
       - name: Upload output

@@ -87,7 +87,7 @@ jobs:
         env:
           LIVE_LIB: ${{ runner.temp }}/consumer/node_modules/airbnb-dlp
         run: |
-          ARGS=(run --project node --tags-filter='network and !slow')
+          ARGS=(run --project node --tags-filter='network and !heavy')
           case "${{ matrix.runtime }}" in
             node) node node_modules/vitest/vitest.mjs "${ARGS[@]}" ;;
             bun)  bun --bun node_modules/vitest/vitest.mjs "${ARGS[@]}" ;;
