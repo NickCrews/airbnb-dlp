@@ -375,8 +375,8 @@ export type LineItem = {
  */
 export type DiscountType = 'last-minute' | 'long-stay' | 'weekly' | 'early-booking' | 'special-offer';
 
-/** Airbnb's wording for each: "Resort fee". */
-export type FeeType = 'resort';
+/** Airbnb's wording for each: "Resort fee", "Management fee". */
+export type FeeType = 'resort' | 'management';
 
 export interface Reviews {
   id: ListingId;
