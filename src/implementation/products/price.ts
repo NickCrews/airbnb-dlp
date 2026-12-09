@@ -33,6 +33,7 @@ const DISCOUNT_TYPES: Record<string, DiscountType> = {
 /** Airbnb's wording for each fee, as rawText shows it. */
 const FEE_TYPES: Record<string, FeeType> = {
   'resort fee': 'resort',
+  'management fee': 'management',
 };
 
 const NIGHTS = /^(\d+)\s+nights?\s+x\s+(.+)$/i;
