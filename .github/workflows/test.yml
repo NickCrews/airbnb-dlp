@@ -130,7 +130,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           LIVE_CHECK_RUN_ID: ${{ inputs.file_from_run || github.run_id }}
-        run: |
-          for dir in .live-check/now/*/; do
-            node scripts/live-check/file-issues.ts "$dir"
-          done
+        # One process for every runtime's output, so a notice or failure that
+        # several runtimes report becomes one issue.
+        run: node scripts/live-check/file-issues.ts .live-check/now/*/
