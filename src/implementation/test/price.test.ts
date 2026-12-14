@@ -30,6 +30,7 @@ describe('price line items', () => {
   });
   it('reads fees, naming the ones it knows', () => {
     expect(item('Resort fee', '$131.30')).toMatchObject({ type: 'fee', feeType: 'resort', amount: usd(131.3) });
+    expect(item('Management fee', '$50.00')).toMatchObject({ type: 'fee', feeType: 'management', amount: usd(50) });
     expect(item('Cleaning fee', '$80.00')).toMatchObject({ type: 'fee', feeType: null });
   });
   it('reports an unrecognised positive line as other', () => {
