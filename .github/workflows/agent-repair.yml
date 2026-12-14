@@ -111,6 +111,21 @@ jobs:
           if [ "$state" != open ] || ! jq -e 'index("agent-repair")' <<<"$labels" >/dev/null || jq -e 'index("needs-maintainer")' <<<"$labels" >/dev/null; then
             echo "#$ISSUE is closed, not routed to the agent, or handed over: nothing to do"; go=false
           fi
+          # One repair per finding: an older open issue from the bot with the
+          # same title (the same notice check, or the failing live check) holds
+          # it, so this one is closed as its duplicate. Drill issues each target
+          # their own branch and are never duplicates.
+          if [ "$go" = true ] && ! jq -e 'index("drill")' <<<"$labels" >/dev/null; then
+            title=$(jq -r .title issue.json)
+            original=$(gh api "repos/${{ github.repository }}/issues?state=open&creator=$BOT&per_page=100" --paginate |
+              jq -r --arg title "$title" --argjson n "$ISSUE" \
+                '.[] | select(.pull_request == null and .number < $n and .title == $title and ([.labels[].name] | index("drill") | not)) | .number' |
+              sort -n | head -n1)
+            if [ -n "$original" ]; then
+              gh issue close "$ISSUE" --reason "not planned" --comment "Duplicate of #$original, which holds the repair for the same finding."
+              echo "#$ISSUE duplicates #$original: closed"; go=false
+            fi
+          fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
           echo "drill=$(jq -e 'index("drill")' <<<"$labels" >/dev/null && echo true || echo false)" >> "$GITHUB_OUTPUT"
           { echo 'body<<ISSUE_BODY_END'; jq -r '.body // ""' issue.json; echo 'ISSUE_BODY_END'; } >> "$GITHUB_OUTPUT"

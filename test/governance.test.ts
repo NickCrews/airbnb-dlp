@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { codeownersRules, isAgentEditable, parseCodeowners } from '../scripts/path-check.ts';
-import { AGENT_LABEL, LABEL, NOTICE_LABELS, checksMarker, describeFailure, issueBody, issueLabels, logExcerpt, noticeBody, noticeMarker } from '../scripts/live-check/file-issues.ts';
+import { AGENT_LABEL, LABEL, NOTICE_LABELS, checksMarker, describeFailure, issueBody, issueLabels, logExcerpt, noticeBody, noticeMarker, uniqueNotices } from '../scripts/live-check/file-issues.ts';
 import type { LiveResults } from '../scripts/live-check/results.ts';
 
 describe('path allowlist', () => {
@@ -133,5 +133,9 @@ describe('notice issues', () => {
     expect(body).toContain(noticeMarker(notice));
     expect(body).toContain('2 of 30 listings');
     expect(body).not.toContain('Ignore');
+  });  it('are one per check when several runtimes report the same check', () => {
+    const fromRuntime = (runtime: string, check: string) => ({ runtime, notice: { ...notice, check } });
+    const entries = [fromRuntime('node', 'values.feeType'), fromRuntime('bun', 'values.feeType'), fromRuntime('deno', 'values.feeType'), fromRuntime('bun', 'values.roomType')];
+    expect(uniqueNotices(entries).map((e) => `${e.runtime} ${e.notice.check}`)).toEqual(['node values.feeType', 'bun values.roomType']);
   });
 });
