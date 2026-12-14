@@ -11,6 +11,7 @@ export const ROOM_TYPES = ['entire_home', 'private_room', 'shared_room', 'hotel_
 export const PROPERTY_TYPES = [
   'apartment',
   'bnb',
+  'boat',
   'boutique_hotel',
   'bungalow',
   'cabin',
