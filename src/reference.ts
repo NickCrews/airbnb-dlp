@@ -35,6 +35,7 @@ export const PROPERTY_TYPES = [
   'shipping_container',
   'tent',
   'tiny_house',
+  'tower',
   'townhouse',
   'vacation_home',
   'villa',
