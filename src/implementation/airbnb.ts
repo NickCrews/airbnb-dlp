@@ -21,6 +21,8 @@ export const OPERATIONS = {
   StaysPdpBookItQuery: '9afe04ccb0e7082750ec50fb56513196422b992449bb0406c3dffcc954863b68',
   StaysPdpReviewsQuery: 'cfdc3ffbe997a618795fc5a8f9a9b484054ce9be68c8788cd2ffda999934c5ae',
   StaysPdpSections: '498f49182b98f0b3989f4ec57edfd180ad50b0d7422b12d5c4959b67bb12f059',
+  ContextualPublicProfileQuery: '82186bfe06a65a558bafab4d9297930253aa91f04d5a7e54da50cdf069633c6c',
+  UserProfileContextualListingsQuery: 'def0542c6acad3a004dfa76a2f3e781ada871719cc161c1d126e5e42ed0d95d7',
 } as const;
 export type Operation = keyof typeof OPERATIONS;
 
@@ -29,7 +31,7 @@ export function htmlRequest(url: string): TransportRequest {
 }
 
 /** base64 of `<type>:<id>`, Airbnb's GraphQL node id. */
-export function nodeId(type: 'DemandStayListing' | 'StayListing', id: string): string {
+export function nodeId(type: 'DemandStayListing' | 'StayListing' | 'ContextualUser', id: string): string {
   return btoa(`${type}:${id}`);
 }
 
@@ -122,12 +124,15 @@ export async function graphql(
   operation: Operation,
   variables: Record<string, unknown>,
   method: 'GET' | 'POST' = 'GET',
+  { partial = false }: { partial?: boolean } = {},
 ): Promise<{ json: unknown; result: FetchResult }> {
   const key = await apiKey(call);
   const request = graphqlRequest(operation, variables, key, call.ctx.currency, method);
   const result = await call.fetch(request);
   const json = call.parse(result, parseGraphqlBody);
-  const errors = (json as { errors?: unknown }).errors;
+  const all = (json as { errors?: unknown }).errors;
+  // With partial, errors Airbnb marks non-fatal are left to the parser: they null out single fields.
+  const errors = Array.isArray(all) && partial ? all.filter((e) => !isNonFatal(e)) : all;
   if (Array.isArray(errors) && errors.length > 0) {
     const messages = errors.map((e) => String((e as { message?: unknown })?.message ?? '?')).join('; ');
     // A removed or hidden listing is refused at the node lookup.
@@ -137,6 +142,10 @@ export async function graphql(
     });
   }
   return { json, result };
+}
+
+function isNonFatal(error: unknown): boolean {
+  return (error as { extensions?: { fatal?: unknown } } | null)?.extensions?.fatal === false;
 }
 
 /** A GraphQL body must be JSON; an HTML page in its place is a bot page. */

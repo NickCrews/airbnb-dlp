@@ -3,7 +3,9 @@
  *
  * Each product keeps one fixture per reference area, holding the complete
  * exchanges of a small call. Re-recording replaces the file. Products:
- * search, listings, calendars, priceQuotes, reviews (default: all).
+ * search, listings, calendars, priceQuotes, reviews, hosts (default: all).
+ * Hosts are those of the area's listings; the missing area asks for a host
+ * id that does not exist.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -14,7 +16,7 @@ import { impitTransport } from '../src/implementation/transport/impit.ts';
 import { RECORD_OPTIONS, type Fixture, type Product } from '../src/test/fixture-suite.ts';
 import type { Calendar, SearchQuery, Stay } from '../src/types.ts';
 
-const PRODUCTS: Product[] = ['search', 'listings', 'calendars', 'priceQuotes', 'reviews'];
+const PRODUCTS: Product[] = ['search', 'listings', 'calendars', 'priceQuotes', 'reviews', 'hosts'];
 const root = new URL('..', import.meta.url);
 const areas = REFERENCE_AREAS;
 const idsPath = new URL('fixtures/listing-ids.json', root);
@@ -87,9 +89,16 @@ for (const product of wanted) {
       if (area === 'missing') stays.push({ id: '1', checkIn: '2030-01-10', checkOut: '2030-01-12' });
       inputs = stays;
       outcome = (await client.priceQuotes(stays).all()).outcome;
-    } else {
+    } else if (product === 'reviews') {
       inputs = areaIds;
       outcome = (await client.reviews(areaIds, RECORD_OPTIONS.reviews).all()).outcome;
+    } else {
+      const hostIds =
+        area === 'missing'
+          ? ['1']
+          : (await createClient().listings(areaIds).all()).items.flatMap((r) => (r.ok ? r.value.hosts.map((h) => h.id) : []));
+      inputs = [...new Set(hostIds)];
+      outcome = (await client.hosts(inputs as string[], RECORD_OPTIONS.hosts).all()).outcome;
     }
     if (outcome.error) {
       console.error(`${product} ${area}: call ended early: ${outcome.error.category}: ${outcome.error.message}`);

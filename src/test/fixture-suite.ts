@@ -8,7 +8,7 @@ import type { Recording } from '../testing/index.ts';
 import { replayTransport } from '../testing/index.ts';
 import type { Clock, Outcome, Price, Result, SearchHit } from '../types.ts';
 
-export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'reviews';
+export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'reviews' | 'hosts';
 
 export interface Fixture {
   product: Product;
@@ -20,6 +20,8 @@ export interface Fixture {
 export const RECORD_OPTIONS = {
   calendars: { months: 3 },
   reviews: { limit: 30 },
+  // Past the profile's own 10 listings and one full page of 100, so replay covers paging.
+  hosts: { limit: 150 },
 } as const;
 
 /** A clock whose sleeps finish at once and move time forward, so replay is fast and deterministic. */
@@ -71,7 +73,9 @@ export async function replayFixture(fixture: Fixture): Promise<{ outcome: Outcom
           ? client.calendars(inputs, RECORD_OPTIONS.calendars)
           : fixture.product === 'priceQuotes'
             ? client.priceQuotes(inputs)
-            : client.reviews(inputs, RECORD_OPTIONS.reviews);
+            : fixture.product === 'reviews'
+              ? client.reviews(inputs, RECORD_OPTIONS.reviews)
+              : client.hosts(inputs, RECORD_OPTIONS.hosts);
   const { items, outcome } = await (batch as { all(): Promise<{ items: unknown[]; outcome: Outcome<unknown> }> }).all();
   const label = `${fixture.product}/${fixture.area}`;
   if (outcome.error) problems.push(`${label}: call ended with ${outcome.error.category}: ${outcome.error.message}`);

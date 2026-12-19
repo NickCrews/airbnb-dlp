@@ -10,7 +10,7 @@ import { AirbnbError } from '../../errors.ts';
 import { MarkerMissingError, ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, asString, distinct, isNumber, isRecord, isString, objects, only } from '../json.ts';
 import { PROPERTY_TYPES } from '../../reference.ts';
-import type { Host, Listing, ListingId, PropertyType, RoomType } from '../../types.ts';
+import type { Host, Listing, ListingHost, ListingId, PropertyType, RoomType } from '../../types.ts';
 
 /** Airbnb's roomType text, as the listing page shows it, for each RoomType. */
 export const ROOM_TYPE_TEXT: Record<string, RoomType> = {
@@ -188,6 +188,32 @@ function host(docs: unknown[]): Host | null {
   return { id, name: null, about: null, timeAsHost: null };
 }
 
+/** A list of ContextualUser objects under a key like `cohosts`. */
+function contextualUsers(value: unknown): Record<string, unknown>[] {
+  return asArray(value).filter((u): u is Record<string, unknown> => isRecord(u) && decodeNodeId(u['id'], 'ContextualUser') !== null);
+}
+
+/**
+ * The primary host, then the co-hosts, by their ContextualUser ids: the one
+ * object with a contextualPrimaryHost key holds both. The primary host's name
+ * comes from the host card when the object has none.
+ */
+function hosts(docs: unknown[], card: Host | null): ListingHost[] {
+  for (const obj of objects(docs)) {
+    const primary = firstKey(obj, /^contextual_?primary_?host$/i, isRecord);
+    const primaryId = primary ? decodeNodeId(primary['id'], 'ContextualUser') : null;
+    if (!primary || !primaryId) continue;
+    const name = (u: Record<string, unknown>) => asString(u['displayFirstName']) ?? asString(u['name']);
+    const found: ListingHost[] = [{ id: primaryId, role: 'primary', name: name(primary) ?? card?.name ?? null }];
+    for (const u of contextualUsers(firstKey(obj, /^co_?hosts$/i, Array.isArray))) {
+      const id = decodeNodeId(u['id'], 'ContextualUser')!;
+      if (!found.some((h) => h.id === id)) found.push({ id, role: 'cohost', name: name(u) });
+    }
+    return found;
+  }
+  return [];
+}
+
 /** The longest media tour, in the host's order. Hero media is reordered for the header collage. */
 function photos(state: unknown): string[] {
   let best: string[] = [];
@@ -250,6 +276,7 @@ export function parseListing(id: ListingId, response: unknown): Listing {
   const bedLine = lines.find((t) => /^\s*\d+\s+beds?\s*$/i.test(t));
   const lineBeds = bedLine ? Number(/\d+/.exec(bedLine)![0]) : null;
   const beds = bedCount ?? lineBeds;
+  const card = host(json);
 
   return {
     id,
@@ -264,7 +291,8 @@ export function parseListing(id: ListingId, response: unknown): Listing {
     bedrooms,
     bathrooms,
     registration: registration(json),
-    host: host(json),
+    host: card,
+    hosts: hosts(json, card),
     photoUrls: photos(json),
   };
 }

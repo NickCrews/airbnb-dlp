@@ -31,7 +31,7 @@ pnpm find-operation StaysPdpReviewsQuery   # a GraphQL operation's current hash 
 
 - The modules directly in `src/` are the public API: `index.ts` and `entry-native.ts` (the entry points, which wrap the implementation), `types.ts`, `errors.ts`, `reference.ts`, `stays.ts`, `dates.ts` and `testing/`. Also here: `classify.ts`, which sorts failures into categories, and `defaults.ts`, the system clock. All of it is maintainer-only.
 - `src/implementation/` is everything the repair agent may change:
-  - `products/` has one module per data product: search, listing, calendar, price quote, reviews. Each hides how it gets its data.
+  - `products/` has one module per data product: search, listing, calendar, price quote, reviews, hosts. Each hides how it gets its data.
   - `airbnb.ts` builds requests: the API key, persisted-query hashes (`OPERATIONS`) and the GraphQL request shape.
   - `call.ts` runs a bulk call: budget, retries, buffering and the Batch object.
   - `identity.ts` holds headers, `scheduler.ts` the default pace, and `transport/` the TLS fingerprint.

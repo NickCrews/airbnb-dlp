@@ -17,7 +17,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { REFERENCE_AREAS, referenceArea, type ReferenceArea } from '../../../contract/reference-areas.ts';
 import { addDays, safeToday } from '../../dates.ts';
-import type { BBox, Calendar, Listing, Outcome, Price, PropertyType, Result, Reviews, SearchHit, SearchQuery, Stay } from '../../types.ts';
+import type { BBox, Calendar, HostProfile, Listing, Outcome, Price, PropertyType, Result, Reviews, SearchHit, SearchQuery, Stay } from '../../types.ts';
 import { checkAmenities } from './amenities.ts';
 import { checkPricesAddUp } from './prices.ts';
 import { call, expectCompleted, errorCounts, fillRateHistory, lib, log, newClient, oneLine, recordings, saveRecordings, sampleEvenly, share, skipAfterBlock, writeNotice, writeOutput } from './harness.ts';
@@ -270,6 +270,49 @@ describe('reviews', () => {
     const tomorrow = Date.now() + 86_400_000;
     const bad = ok(reviews).filter((r) => r.reviews.some((v) => Date.parse(v.createdAt) > tomorrow));
     expect(bad.map((r) => r.id), 'listings with reviews dated in the future').toEqual([]);
+  });
+});
+
+/** Listings a host profile carries without paging. */
+const PROFILE_LISTINGS = 10;
+
+describe('hosts', () => {
+  /** Each host of one sampled listing per area, co-hosts included, with the listing it was found from. */
+  const found = new Map<string, string>();
+  let profiles: Result<string, HostProfile>[] = [];
+
+  // The benchmark's base arm runs this check on a library that may predate hosts.
+  const hasHosts = typeof (client as Partial<typeof client>).hosts === 'function';
+
+  it('names the primary host of at least 87.5% of sampled listings', ({ skip }) => {
+    if (!hasHosts) skip('the library has no hosts()');
+    if (listings().length === 0) skip('no listings');
+    expect(share(listings(), (l) => l.hosts.some((h) => h.role === 'primary')), 'share with a primary host').toBeGreaterThanOrEqual(0.875);
+  });
+
+  it('fetches the hosts and co-hosts of one listing from each area, in at most 12 requests', async ({ skip }) => {
+    if (!hasHosts) skip('the library has no hosts()');
+    for (const area of REFERENCE_AREAS) {
+      const listing = (listingsByArea.get(area.id) ?? []).find((l) => l.hosts.length > 0);
+      for (const h of listing?.hosts ?? []) if (!found.has(h.id)) found.set(h.id, listing!.id);
+    }
+    if (found.size === 0) skip('no listing has hosts');
+    const ids = [...found.keys()].slice(0, 12);
+    const fetched = await call('hosts', () => client.hosts(ids, { limit: PROFILE_LISTINGS, maxRequests: 12 }));
+    profiles = fetched.items;
+    expectCompleted(['hosts', fetched.outcome]);
+  });
+
+  it('parses at least 87.5% of them', ({ skip }) => {
+    if (profiles.length === 0) skip('nothing fetched');
+    expect(share(profiles, (r) => r.ok), `share parsed; failures: ${errorCounts(profiles)}`).toBeGreaterThanOrEqual(0.875);
+  });
+
+  it('lists the listing each host was found from, for hosts with all their listings on the profile', ({ skip }) => {
+    const small = ok(profiles).filter((p) => p.listings.length < PROFILE_LISTINGS);
+    if (small.length === 0) skip('no host with few listings');
+    const missing = small.filter((p) => !p.listings.some((l) => l.id === found.get(p.id)));
+    expect(missing.map((p) => p.id), 'hosts whose profile leaves out the listing they host').toEqual([]);
   });
 });
 

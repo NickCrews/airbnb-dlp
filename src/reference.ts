@@ -1,4 +1,4 @@
-import type { ListingId } from './types.ts';
+import type { HostId, ListingId } from './types.ts';
 
 /** Every RoomType: how much of a place the guest books. */
 export const ROOM_TYPES = ['entire_home', 'private_room', 'shared_room', 'hotel_room'] as const;
@@ -83,4 +83,8 @@ export const AMENITIES = [
 
 export function listingUrl(id: ListingId): string {
   return `https://www.airbnb.com/rooms/${id}`;
+}
+
+export function hostUrl(id: HostId): string {
+  return `https://www.airbnb.com/users/profile/${id}`;
 }
