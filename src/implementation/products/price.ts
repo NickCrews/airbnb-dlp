@@ -27,6 +27,7 @@ const DISCOUNT_TYPES: Record<string, DiscountType> = {
   'long stay discount': 'long-stay',
   'weekly stay discount': 'weekly',
   'early booking discount': 'early-booking',
+  'early bird discount': 'early-booking',
   'special offer': 'special-offer',
 };
 
