@@ -23,6 +23,7 @@ describe('price line items', () => {
     expect(named('Long stay discount')).toMatchObject({ type: 'discount', discountType: 'long-stay' });
     expect(named('Weekly stay discount')).toMatchObject({ type: 'discount', discountType: 'weekly' });
     expect(named('Early booking discount')).toMatchObject({ type: 'discount', discountType: 'early-booking' });
+    expect(named('Early bird discount')).toMatchObject({ type: 'discount', discountType: 'early-booking' });
     expect(named('Special offer')).toMatchObject({ type: 'discount', discountType: 'special-offer', amount: usd(-10) });
   });
   it('keeps a discount with unknown wording as a discount with a null discountType', () => {
