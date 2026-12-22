@@ -83,25 +83,24 @@ jobs:
           mkdir consumer && cd consumer
           npm init -y > /dev/null
           npm install "$RUNNER_TEMP/package/airbnb-dlp-${{ needs.pack.outputs.version }}.tgz"
-      # Node runs the full set, as the scheduled check does, so the release notes
-      # have fill rates; a small run samples too few listings to report them.
       - name: Live check
         env:
-          PKG: ${{ runner.temp }}/consumer/node_modules/airbnb-dlp
+          LIVE_LIB: ${{ runner.temp }}/consumer/node_modules/airbnb-dlp
         run: |
+          ARGS=(run --project node --tags-filter='network and !heavy')
           case "${{ matrix.runtime }}" in
-            node) node scripts/live-check/run.ts --package "$PKG" --out .live-check/out ;;
-            bun)  bun scripts/live-check/run.ts --small --package "$PKG" --out .live-check/out ;;
-            deno) deno run -A scripts/live-check/run.ts --small --package "$PKG" --out .live-check/out ;;
+            node) node node_modules/vitest/vitest.mjs "${ARGS[@]}" ;;
+            bun)  bun --bun node_modules/vitest/vitest.mjs "${ARGS[@]}" ;;
+            deno) deno run -A npm:vitest@5.1.2 "${ARGS[@]}" ;;
           esac
-      - name: Upload report
+      - name: Upload output
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: live-check-report-${{ matrix.runtime }}
           path: |
-            .live-check/out/report.json
-            .live-check/out/log.txt
+            .live-check/out/
+            !.live-check/out/recordings.json.gz
           retention-days: 30
           if-no-files-found: ignore
       - name: Upload recorded exchanges

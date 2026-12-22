@@ -2,6 +2,41 @@
 # required checks (CI, fixtures on every runtime, the live check, the path
 # allowlist) decide whether it merges; otherwise it waits for the maintainer.
 # The workflow merges, not the agent: the agent's token cannot.
+#
+# SECURITY: this workflow runs on pull_request_target, so read this before editing.
+#
+# pull_request_target runs the copy of this file on the default branch, with
+# repository secrets (here, the App's private key) and the App token it mints.
+# Anyone can open a pull request against this public repository, including from
+# a fork, and every such pull request triggers this workflow. It is safe only
+# because no code from the pull request ever runs: the job reads the PR number
+# and calls `gh pr merge`.
+#
+# GitHub blocks pull_request_target on public repositories by default. The
+# repository Actions policy "Allow pull_request_target for auto-merge"
+# (Settings → Actions → Policies) allows it for this file only. A new workflow
+# that needs this event will fail at startup until the policy includes it;
+# check it against these rules before adding it.
+#
+# Do not:
+# - check out the pull request's head or merge ref (actions/checkout with
+#   `ref: ${{ github.event.pull_request.head.sha }}`, `gh pr checkout`,
+#   `git fetch` of refs/pull/*), then build, test, install or run anything
+#   from it. That gives the pull request's author the App key and a token that
+#   can merge to main. Setting `allow-unsafe-pr-checkout: true` on
+#   actions/checkout turns off GitHub's guard against exactly this.
+# - put pull request fields an author controls (title, body, branch name,
+#   labels, commit messages) into `${{ }}` inside a `run:` script. They are
+#   pasted into the shell before it runs, so a crafted title runs as a command.
+#   Pass them through `env:` and quote the variable, as PR is passed below.
+# - download and run artifacts or caches written by pull_request workflows.
+# - switch the trigger to pull_request. That event runs the pull request's own
+#   copy of this file, and the agent's pull requests come from branches in this
+#   repository, so they receive secrets: an agent pull request could rewrite
+#   this file to merge itself or leak the key before the path-allowlist check
+#   rejects it.
+# - widen `permissions:` or loosen the `if:` below. The `if:` is what limits
+#   auto-merge to the agent's pull requests into main.
 name: Auto-merge agent repairs
 on:
   pull_request_target:

@@ -7,19 +7,16 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { REFERENCE_AREAS } from '../contract/reference-areas.ts';
 import { bookableStays, createClient } from '../src/entry-native.ts';
 import { recordingTransport } from '../src/testing/index.ts';
-import { impitTransport } from '../src/transport/impit.ts';
-import { RECORD_OPTIONS, type Fixture, type Product } from '../test/fixture-suite.ts';
+import { impitTransport } from '../src/implementation/transport/impit.ts';
+import { RECORD_OPTIONS, type Fixture, type Product } from '../src/test/fixture-suite.ts';
 import type { Calendar, SearchQuery, Stay } from '../src/types.ts';
 
 const PRODUCTS: Product[] = ['search', 'listings', 'calendars', 'priceQuotes', 'reviews'];
 const root = new URL('..', import.meta.url);
-const areas = JSON.parse(readFileSync(new URL('contract/reference-areas.json', root), 'utf8')).areas as {
-  id: string;
-  kind: string;
-  bbox: { south: number; west: number; north: number; east: number };
-}[];
+const areas = REFERENCE_AREAS;
 const idsPath = new URL('fixtures/listing-ids.json', root);
 const ids = JSON.parse(readFileSync(idsPath, 'utf8')) as Record<string, string[]>;
 

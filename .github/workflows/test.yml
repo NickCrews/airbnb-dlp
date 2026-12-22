@@ -1,0 +1,135 @@
+name: Test
+on:
+  schedule:
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      file_from_run:
+        description: >-
+          Files an issue from an earlier run instead of running the tests, e.g.
+          a pull request's run that failed for a reason its change did not cause
+        type: string
+        default: ''
+  # Every pull request runs every test: the `test (*)` jobs are required checks on main.
+  pull_request:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: test-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: test (${{ matrix.runtime }})
+    # Filing from an earlier run sends nothing to airbnb.com, which may have
+    # just answered with a 429.
+    if: inputs.file_from_run == ''
+    # Playwright 1.56 installs Chromium only on Ubuntu up to 24.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [node, bun, deno, browser]
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - if: matrix.runtime == 'bun'
+        uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.4.4 }
+      - if: matrix.runtime == 'deno'
+        uses: denoland/setup-deno@v2
+        with: { deno-version: 2.9.x }
+      - if: matrix.runtime == 'browser'
+        run: npx playwright install --with-deps chromium
+      - name: Fetch earlier runs' fill rates for baselines
+        if: matrix.runtime == 'node'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p .live-check/history
+          gh run list --workflow test.yml --event schedule --status completed --limit 90 \
+            --json databaseId,createdAt --jq '.[] | select((now - (.createdAt | fromdateiso8601)) < 15*86400) | .databaseId' |
+          while read -r id; do
+            gh run download "$id" -n live-check-report-node -D ".live-check/history/$id" 2>/dev/null || true
+          done
+      - name: Run
+        env:
+          LIVE_HISTORY: .live-check/history
+        run: |
+          # Node runs every test, the sustained load included. Bun and Deno
+          # run every test but the heavy ones: the sustained load measures the
+          # pace, which does not depend on the runtime. The browser runs the
+          # fixture suite in Chromium.
+          case "${{ matrix.runtime }}" in
+            node)    node node_modules/vitest/vitest.mjs run --project node --tags-filter='network or !network' ;;
+            bun)     bun --bun node_modules/vitest/vitest.mjs run --project node --tags-filter='!heavy' ;;
+            # Deno does not resolve pnpm's node_modules layout for vitest, so it fetches the same version itself.
+            deno)    deno run -A npm:vitest@5.1.2 run --project node --tags-filter='!heavy' ;;
+            browser) node node_modules/vitest/vitest.mjs run --project browser ;;
+          esac
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: live-check-report-${{ matrix.runtime }}
+          # Everything but the recorded exchanges: results.json, log.txt, which
+          # the filed issue quotes, fill-rates.json and notices/.
+          path: |
+            .live-check/out/
+            !.live-check/out/recordings.json.gz
+          retention-days: 15
+          if-no-files-found: ignore
+      - name: Upload recorded exchanges
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: live-check-${{ matrix.runtime }}
+          path: .live-check/out/recordings.json.gz
+          retention-days: 30
+          if-no-files-found: ignore
+
+  file-issues:
+    name: file issues
+    needs: run
+    if: >-
+      always() &&
+      ((github.event_name == 'schedule' && (needs.run.result == 'success' || needs.run.result == 'failure')) || inputs.file_from_run != '')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, package-manager-cache: false }
+      - if: inputs.file_from_run == ''
+        uses: actions/download-artifact@v5
+        with: { pattern: live-check-report-*, path: .live-check/now }
+      - name: Download the earlier run's output
+        if: inputs.file_from_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.file_from_run }}
+        run: |
+          case "$SOURCE_RUN" in *[!0-9]*) echo "::error::file_from_run must be a run id"; exit 1 ;; esac
+          workflow=$(gh run view "$SOURCE_RUN" --json workflowName --jq .workflowName)
+          if [ "$workflow" != "Test" ]; then echo "::error::run $SOURCE_RUN is a $workflow run, not a Test run"; exit 1; fi
+          gh run download "$SOURCE_RUN" --pattern 'live-check-report-*' --dir .live-check/now
+          ls -R .live-check/now
+      # Issues opened with the default GITHUB_TOKEN start no workflow, so the
+      # live-check GitHub App files them.
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ vars.LIVE_CHECK_APP_ID }}
+          private-key: ${{ secrets.LIVE_CHECK_APP_PRIVATE_KEY }}
+      - name: File
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          LIVE_CHECK_RUN_ID: ${{ inputs.file_from_run || github.run_id }}
+        # One process for every runtime's output, so a notice or failure that
+        # several runtimes report becomes one issue.
+        run: node scripts/live-check/file-issues.ts .live-check/now/*/
