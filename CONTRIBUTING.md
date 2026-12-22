@@ -24,7 +24,6 @@ pnpm test:run --tags-filter="network and !heavy"   # the live check without the 
 pnpm test:run --project browser # the fixture suite in headless Chromium
 pnpm benchmark --base main      # the live check on this tree and on main, measured: about 300 requests
 pnpm record listings            # re-record one product's fixtures from live responses
-pnpm find-operation StaysPdpReviewsQuery   # a GraphQL operation's current hash in airbnb.com's JavaScript
 ```
 
 ## How the code is laid out
