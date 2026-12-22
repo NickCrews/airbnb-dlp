@@ -1,6 +1,6 @@
 /**
  * Finds a GraphQL operation's current persisted-query hash in airbnb.com's
- * JavaScript: `pnpm find-operation <OperationName> [--max-chunks <n>]`.
+ * JavaScript: `node scripts/find-operation.ts <OperationName> [--max-chunks <n>]`.
  *
  * Many operations live in chunks a page loads only on demand, such as the
  * reviews modal's, so the page's own <script> tags do not include them. This
