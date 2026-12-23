@@ -47,7 +47,7 @@ const { error, incomplete } = await search.outcome();
 | Method | Input | Each item |
 |---|---|---|
 | `search` | queries: an area (bounding box or place) plus filters | a `SearchHit`: the query and a listing card |
-| `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, photos |
+| `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, photos, amenities |
 | `calendars` | listing ids | nightly availability with check-in, check-out and night rules |
 | `priceQuotes` | stays | the total, nights and typed line items (nights, discounts, fees) |
 | `reviews` | listing ids | review dates, newest first, and Airbnb's total |
@@ -62,7 +62,21 @@ Listing ids are strings, since newer ids are beyond a JavaScript number's precis
 
 - `bookableStays(calendar, from)` lists every stay a calendar shows as bookable, applying its check-in, check-out and night rules. Feed it to `priceQuotes`.
 - `listingUrl(id)` gives the listing's page on airbnb.com.
+- `KNOWN_AMENITIES` lists every value of `KnownAmenity`, the names `ListingAmenity.known` can have. It is partial on purpose; see [Amenities](#amenities).
 - `AMENITIES`, `PROPERTY_TYPES` and `ROOM_TYPES` list every value of `Amenity`, `PropertyType` and `RoomType`.
+
+### Amenities
+
+`Listing.amenities` has every amenity on the listing page. Common ones also have a stable name in `known`:
+
+```ts
+const has = (l: Listing, name: KnownAmenity) => l.amenities?.some((a) => a.known === name && a.available) ?? false;
+const homes = listings.filter((l) => has(l, 'kitchen') && has(l, 'private_entrance'));
+```
+
+`KNOWN_AMENITIES` is a partial list: Airbnb has hundreds of amenities, and most have a null `known`. For those, match on `code` or `title`. An amenity that is not in the list at all is unknown rather than absent, since Airbnb marks only some as not included (`available: false`).
+
+`AMENITIES` is a different list: what `search` can filter on.
 
 ## Bulk calls and errors
 

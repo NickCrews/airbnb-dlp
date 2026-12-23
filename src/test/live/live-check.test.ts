@@ -284,6 +284,8 @@ const STARTING_FILL: Record<string, number | undefined> = {
   guestCapacity: 0.9,
   host: 0.9,
   photoUrls: 0.9,
+  amenities: 0.9,
+  knownAmenities: 0.9,
   beds: 0.75,
   bathrooms: 0.9,
   propertyType: undefined,

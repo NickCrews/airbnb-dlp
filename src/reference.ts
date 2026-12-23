@@ -82,6 +82,43 @@ export const AMENITIES = [
   'king_bed',
 ] as const;
 
+/**
+ * Every KnownAmenity: some amenities a listing page shows, named so they can
+ * be filtered on. Partial on purpose: Airbnb has hundreds of amenities, hosts
+ * word them freely, and this names only commonly useful ones. A listing's
+ * other amenities have a null `known`, and their code and title. A name also
+ * in AMENITIES means the same amenity there.
+ */
+export const KNOWN_AMENITIES = [
+  'wifi',
+  'tv',
+  'dedicated_workspace',
+  'air_conditioning',
+  'heating',
+  'indoor_fireplace',
+  'kitchen',
+  'kitchenette',
+  'refrigerator',
+  'stove',
+  'oven',
+  'microwave',
+  'dishwasher',
+  'washer',
+  'dryer',
+  'private_entrance',
+  'self_check_in',
+  'elevator',
+  'free_parking',
+  'ev_charger',
+  'pool',
+  'hot_tub',
+  'gym',
+  'bbq_grill',
+  'pets_allowed',
+  'smoke_alarm',
+  'carbon_monoxide_alarm',
+] as const;
+
 export function listingUrl(id: ListingId): string {
   return `https://www.airbnb.com/rooms/${id}`;
 }
