@@ -1,4 +1,5 @@
 import type { AirbnbError, ErrorCategory } from './errors.ts';
+import type { AMENITIES, PROPERTY_TYPES, ROOM_TYPES } from './reference.ts';
 
 /**
  * A decimal string: newer ids have 19 digits, beyond a JS number's precision.
@@ -130,7 +131,7 @@ export interface Client {
   search(queries: Inputs<SearchQuery>, options?: CallOptions): Batch<SearchQuery, SearchHit>;
   listings(ids: Inputs<ListingId>, options?: CallOptions): Batch<ListingId, Result<ListingId, Listing>>;
   calendars(ids: Inputs<ListingId>, options?: CalendarOptions): Batch<ListingId, Result<ListingId, Calendar>>;
-  priceQuotes(stays: Inputs<Stay>, options?: CallOptions): Batch<Stay, Result<Stay, PriceQuote>>;
+  priceQuotes(stays: Inputs<Stay>, options?: CallOptions): Batch<Stay, Result<Stay, Price>>;
   reviews(ids: Inputs<ListingId>, options?: ReviewsOptions): Batch<ListingId, Result<ListingId, Reviews>>;
   /** Host ids, such as Listing.host.id. A user that does not exist or is deactivated is a NotFound error. */
   hosts(ids: Inputs<UserId>, options?: CallOptions): Batch<UserId, Result<UserId, HostProfile>>;
@@ -155,13 +156,21 @@ export interface Batch<I, T> {
 export interface Outcome<I> {
   /** What ended the call early: a BlockedError, an abort, or null. */
   error: AirbnbError | null;
-  /** Each input not fully covered, and why: not attempted, failed, or a search cut short. Empty when every input completed. */
+  /**
+   * Each input the call read but did not fully cover, and why: not attempted, failed, or a search cut short.
+   * Empty when every input read completed. Inputs left unread when the call ended early are not listed.
+   */
   incomplete: { input: I; error: AirbnbError }[];
   /** Requests made to Airbnb, retries included. */
   requests: number;
 }
 
-/** Every input of a non-search call yields exactly one Result, including inputs never attempted ('BudgetExhausted'). */
+/**
+ * Every input a non-search call reads yields exactly one Result, including inputs past maxRequests or
+ * maxDurationMs, which are read but never attempted ('BudgetExhausted'). A call that ends early (outcome.error
+ * is a block or an abort) stops reading its inputs, so inputs after that point yield no Result. Inputs may be
+ * a stream that never ends.
+ */
 export type Result<I, T> = { input: I; ok: true; value: T } | { input: I; ok: false; error: AirbnbError };
 
 export interface CallOptions {
@@ -210,17 +219,14 @@ export interface BBox {
   east: number;
 }
 
-export type RoomType = 'entire_home' | 'private_room' | 'shared_room' | 'hotel_room';
-/**
- * The listing page's propertyType enum: 'HOUSE' | 'CONDOMINIUM' | 'APARTMENT' | 'HOTEL' | 'BNB' | 'CABIN'
- * | 'TOWNHOUSE' | 'GUESTHOUSE' | 'PRIVATE_SUITE' | 'DOME' | 'TINY_HOUSE' | 'EARTHHOUSE' | 'FARMSTAY'
- * | 'SHIPPING_CONTAINER' | ...
- */
-export type PropertyType = string;
+/** How much of a place the guest books. See ROOM_TYPES. */
+export type RoomType = (typeof ROOM_TYPES)[number];
+/** What the listing is in: Airbnb's propertyType enum, lowercased. See PROPERTY_TYPES. */
+export type PropertyType = (typeof PROPERTY_TYPES)[number];
 /** Search filters property types in only four groups. */
 export type PropertyGroup = 'house' | 'guesthouse' | 'apartment' | 'hotel';
-/** Library names for Airbnb's numeric amenity ids, e.g. 'wifi' (4), 'kitchen' (8), 'hot_tub' (25). See AMENITIES. */
-export type Amenity = string;
+/** An amenity search can filter on. See AMENITIES. */
+export type Amenity = (typeof AMENITIES)[number];
 
 /**
  * One listing found by one query, streamed as found. Each listing appears once
@@ -241,10 +247,10 @@ export interface SearchListing {
   reviewCount: number | null;
   badges: string[];
   /**
-   * Without stay dates, Airbnb prices a stay it picks, usually 5 nights. total is that stay's price;
-   * nights and nightly come from the breakdown line, e.g. "5 nights x $187.20".
+   * A price quote for this listing. If the search has no date range, Airbnb prices a stay length it
+   * chooses, usually 5 nights; price.nights says how many. Null if the price could not be read.
    */
-  price: { total: Money | null; nights: number | null; nightly: Money | null } | null;
+  price: Price | null;
 }
 
 // ---------------------------------------------------------------- listing
@@ -253,31 +259,33 @@ export interface Listing {
   id: ListingId;
   location: (LatLng & {
     exact: boolean | null;
-    /** Airbnb's isVerified flag for the location. */
+    /** Whether Airbnb has verified the location. */
     verified: boolean | null;
-    /** The text under the map, e.g. "Anchorage, Alaska, United States". */
+    /** A description of the area, e.g. "Anchorage, Alaska, United States". */
     subtitle: string | null;
   }) | null;
   /** Set only when the host publishes a street address. */
   address: string | null;
-  /** From Airbnb's roomType value; null if Airbnb sends none, or one the library does not know. */
+  /** From Airbnb's roomType value; null when Airbnb sends none, or a value we haven't accounted for. */
   roomType: RoomType | null;
   /** Airbnb's roomType value as sent, e.g. "Entire home/apt"; null when Airbnb sends none. */
   roomTypeText: string | null;
-  /** Airbnb's propertyType enum value, e.g. 'HOUSE', 'TENT', 'HOSTEL'. */
+  /** From Airbnb's propertyType value; null when Airbnb sends none, or a value we haven't accounted for. */
   propertyType: PropertyType | null;
+  /** Airbnb's propertyType value as sent, e.g. "TINY_HOUSE"; null when Airbnb sends none. */
+  propertyTypeText: string | null;
   guestCapacity: number | null;
   /** Airbnb's bed count, as it reports it: a bunk bed counts as 2, and 0 can mean the host entered none. */
   beds: number | null;
   /**
-   * Parsed from the page's bedroom line: "2 bedrooms" is 2, "Studio" is 0.
-   * Null when the page has no bedroom line; count is null when the wording is not recognised.
+   * text is Airbnb's wording: "2 bedrooms" has a count of 2, "Studio" 0.
+   * Null when the listing gives no bedroom information; count is null when the wording is not recognised.
    */
   bedrooms: { count: number | null; text: string } | null;
   /**
-   * Parsed from the page's bathroom line: "1.5 shared baths" is { count: 1.5, access: 'shared' },
+   * text is Airbnb's wording: "1.5 shared baths" is { count: 1.5, access: 'shared' },
    * "Half-bath" counts 0.5, "No bathroom" is 0, "Shared bathroom" has a null count. A bare "N baths" is private.
-   * Null when the page has no bathroom line; count and access are null when the wording is not recognised.
+   * Null when the listing gives no bathroom information; count and access are null when the wording is not recognised.
    */
   bathrooms: { count: number | null; access: 'private' | 'dedicated' | 'shared' | null; text: string } | null;
   /** The "Registration Details" text as the host entered it, unparsed. Formats vary by city; some read "Exempt". */
@@ -379,12 +387,60 @@ export interface Stay {
   guests?: Guests;
 }
 
-export interface PriceQuote {
-  /** A stay Airbnb will not quote is a StayUnavailable error, not a quote. */
+// ---------------------------------------------------------------- price
+
+/** The price of a stay. */
+export interface Price {
+  /**
+   * What the stay costs before taxes: the sum of the items' amounts, so it includes discounts and
+   * any fees Airbnb lists separately, such as resort fees.
+   */
   total: Money;
-  /** Each line as shown, e.g. "5 nights x $120", "Cleaning fee $80". */
-  breakdown: string[];
+  /** From the nights item. */
+  nights: number;
+  /** In Airbnb's order. Summary lines such as "Price after discount" are left out. */
+  items: LineItem[];
 }
+
+export type LineItem = {
+  /** Airbnb's description of the line, without the amount, e.g. "5 nights x $173.80" or "Resort fee". */
+  rawText: string;
+  /** Negative for discounts. */
+  amount: Money;
+} & (
+  | {
+      /** rawText: "5 nights x $173.80", amount: $869.00 */
+      type: 'nights';
+      nights: number;
+      /** amount / nights, as Airbnb shows it in rawText. */
+      perNight: Money;
+    }
+  | {
+      /** rawText: "Last-minute discount", amount: -$6.45 */
+      type: 'discount';
+      /** Null when Airbnb uses wording the library does not know. */
+      discountType: DiscountType | null;
+    }
+  | {
+      /** rawText: "Resort fee", amount: $131.30 */
+      type: 'fee';
+      /** Null when Airbnb uses wording the library does not know. */
+      feeType: FeeType | null;
+    }
+  | {
+      /** A positive line the library does not recognise. */
+      type: 'other';
+    }
+);
+
+/**
+ * Airbnb's wording for each: "Last-minute discount", "Long stay discount", "Weekly stay discount",
+ * "Early booking discount", "Special offer".
+ */
+export type DiscountType = 'last-minute' | 'long-stay' | 'weekly' | 'early-booking' | 'special-offer';
+
+/** Airbnb's wording for each: "Resort fee", "Management fee". */
+export type FeeType = 'resort' | 'management';
 
 export interface Reviews {
   id: ListingId;

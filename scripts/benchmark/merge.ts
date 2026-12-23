@@ -1,6 +1,6 @@
 /**
  * Combines machines' benchmark results into one and applies the bar in
- * contract/benchmark.json. The Benchmark workflow runs it over its runners'
+ * contract/benchmark.ts. The Benchmark workflow runs it over its runners'
  * outputs; it reads one local run just as well.
  *
  *   pnpm benchmark:merge <dir|benchmark.json>... [--reference <merged benchmark.json>] [--out <dir>]
@@ -12,7 +12,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { type MachineResult, type MergedResult, loadBenchmarkContract, merge, mergedSummary } from './lib.ts';
+import { BENCHMARK } from '../../contract/benchmark.ts';
+import { type MachineResult, type MergedResult, merge, mergedSummary } from './lib.ts';
 
 const args = process.argv.slice(2);
 const valued = new Set(['--reference', '--out']);
@@ -43,7 +44,7 @@ if (machines.length === 0) throw new Error('no benchmark.json found in the input
 const referencePath = flag('--reference');
 const reference = referencePath ? (JSON.parse(readFileSync(referencePath, 'utf8')) as MergedResult) : undefined;
 
-const merged = merge(machines, loadBenchmarkContract(), reference);
+const merged = merge(machines, BENCHMARK, reference);
 const outDir = resolve(flag('--out') ?? '.benchmark/merged');
 mkdirSync(outDir, { recursive: true });
 writeFileSync(join(outDir, 'benchmark.json'), `${JSON.stringify(merged, null, 2)}\n`);

@@ -1,7 +1,7 @@
 # Benchmarks an implementation on several runners at once, each with its own
 # IP address: every runner runs `pnpm benchmark`, which runs the live check on
 # the candidate and the base and measures them from the client's trace, and a
-# last job merges the runners' results and applies contract/benchmark.json.
+# last job merges the runners' results and applies contract/benchmark.ts.
 #
 #   gh workflow run benchmark.yml --ref main -f candidate=<branch|sha|PR number> [-f base=main] [-f runners=5]
 #
@@ -15,7 +15,7 @@
 # required check: a repair that works but runs much slower does not merge. On
 # any other pull request that job is skipped, which counts as passing. When the
 # pull request changes how requests are paced, sent or retried, each side also
-# runs the live check's sustained-load stage.
+# runs the live check's heavy tests, its sustained load.
 name: Benchmark
 on:
   workflow_dispatch:
@@ -81,7 +81,7 @@ jobs:
               active=false; echo "not a repair-agent pull request"
             elif ! gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -q '^src/'; then
               active=false; echo "the pull request changes nothing in src/"
-            elif gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -Eq '^src/(scheduler|call|client)\.ts$|^src/transport/'; then
+            elif gh pr diff "$PR" --repo "${{ github.repository }}" --name-only | grep -Eq '^src/implementation/(scheduler|call|client)\.ts$|^src/implementation/transport/'; then
               sustained=true; echo "the pull request changes pacing: running the sustained-load stage"
             fi
           fi

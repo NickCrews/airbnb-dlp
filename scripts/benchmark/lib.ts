@@ -5,23 +5,12 @@
  * machines. Both write the same shapes, so one local run and a five-runner
  * workflow read the same way.
  */
-import { readFileSync } from 'node:fs';
+import type { BENCHMARK } from '../../contract/benchmark.ts';
 import type { ErrorCategory } from '../../src/errors.ts';
 import type { Product, TraceEvent } from '../../src/types.ts';
-import type { Report } from '../live-check/contract.ts';
+import type { LiveResults } from '../live-check/results.ts';
 
-const root = new URL('../../', import.meta.url);
-
-export interface BenchmarkContract {
-  /** Run the live check's pull-request set rather than the full one. */
-  small: boolean;
-  runners: number;
-  minSpeedRatio: number;
-}
-
-export function loadBenchmarkContract(): BenchmarkContract {
-  return JSON.parse(readFileSync(new URL('contract/benchmark.json', root), 'utf8')) as BenchmarkContract;
-}
+export type BenchmarkContract = typeof BENCHMARK;
 
 export interface ProductMetrics {
   calls: number;
@@ -89,8 +78,11 @@ export function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
-/** Metrics for one arm: performance from its trace, completion from its live-check report. */
-export function armMetrics(events: TraceEvent[], report: Report, meta: { source: string; commit: string | null; wallMs: number }): ArmResult {
+/**
+ * Metrics for one arm: performance from its trace, completion from its live
+ * check's results. Wall time runs from the trace's first event to its last.
+ */
+export function armMetrics(events: TraceEvent[], results: LiveResults, meta: { source: string; commit: string | null }): ArmResult {
   const products: Partial<Record<Product, ProductMetrics>> = {};
   const productOfCall = new Map<number, Product>();
   const startOfCall = new Map<number, number>();
@@ -126,11 +118,12 @@ export function armMetrics(events: TraceEvent[], report: Report, meta: { source:
       retries++;
     }
   }
+  const times = events.map((e) => e.at);
   return {
     source: meta.source,
     commit: meta.commit,
-    startedAt: report.startedAt,
-    wallMs: meta.wallMs,
+    startedAt: results.startedAt,
+    wallMs: times.length > 0 ? Math.max(...times) - Math.min(...times) : 0,
     requests,
     bytes,
     refusals,
@@ -139,8 +132,8 @@ export function armMetrics(events: TraceEvent[], report: Report, meta: { source:
     queuedMs,
     products,
     error,
-    completed: report.passed,
-    problems: report.failures.map((f) => `[${f.category}] ${f.check}: ${f.message}`),
+    completed: results.passed,
+    problems: results.failures.map((f) => `${f.test}: ${f.message}`),
   };
 }
 

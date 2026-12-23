@@ -8,7 +8,7 @@ import type { ErrorCategory } from '../../src/errors.ts';
 export interface Scenario {
   /** What the drill simulates, for the run summary. */
   description: string;
-  /** The category the live check must report. */
+  /** The error category a failing test's message must name. */
   expect: ErrorCategory;
   /**
    * Edits to the code. `from` is exact text, or a pattern for a value a repair
@@ -28,7 +28,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     expect: 'RequestRejected',
     edits: [
       {
-        file: 'src/airbnb.ts',
+        file: 'src/implementation/airbnb.ts',
         from: "StaysPdpReviewsQuery: 'cfdc3ffbe997a618795fc5a8f9a9b484054ce9be68c8788cd2ffda999934c5ae',",
         to: "StaysPdpReviewsQuery: '5b0e5fd2a8c9f7c9e3b1d4a6f80c2e71b9d3a5c7e9f1b3d5a7c9e1f3b5d7a9c1',",
       },
@@ -39,7 +39,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     expect: 'ResponseChanged',
     edits: [
       {
-        file: 'src/products/calendar.ts',
+        file: 'src/implementation/products/calendar.ts',
         from: "const date = day['calendarDate'];",
         to: "const date = day['calendarDay'];",
       },
