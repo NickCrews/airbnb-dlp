@@ -62,8 +62,8 @@ Listing ids are strings, since newer ids are beyond a JavaScript number's precis
 
 - `bookableStays(calendar, from)` lists every stay a calendar shows as bookable, applying its check-in, check-out and night rules. Feed it to `priceQuotes`.
 - `listingUrl(id)` gives the listing's page on airbnb.com.
-- `AMENITIES`, `PROPERTY_TYPES` and `ROOM_TYPES` list every value of `Amenity`, `PropertyType` and `RoomType`.
-- `AMENITY_INFO` says what each `Amenity` means; see [Amenities](#amenities).
+- `PROPERTY_TYPES` and `ROOM_TYPES` list every value of `PropertyType` and `RoomType`.
+- `AMENITIES` lists every `Amenity` with its `id`, `title` and `description`; see [Amenities](#amenities).
 
 ### Amenities
 
@@ -78,7 +78,7 @@ const homes = listings.filter((l) => has(l, 'kitchen') && has(l, 'private_entran
 
 `AMENITIES` is partial on purpose: Airbnb has hundreds of amenities, and the library names only commonly useful ones. `Listing.amenities` still has every amenity on the page; one without a name has a null `id`, so match on its `code` or `title`.
 
-An amenity that is not in a listing's list is unknown rather than absent, since Airbnb marks only some as not included (`available: false`). A few, such as step-free access and king beds, never appear there and can only be searched for: `AMENITY_INFO[id].listed` is false for those.
+An amenity that is not in a listing's list is unknown rather than absent, since Airbnb marks only some as not included (`available: false`). A few, such as step-free access and king beds, never appear there and can only be searched for: their `listed` in `AMENITIES` is false.
 
 ## Bulk calls and errors
 

@@ -73,10 +73,8 @@ export type Amenity = AmenityEntry['id'];
 /** An Amenity that listing pages show among their amenities. The rest can only be searched for. */
 export type ListedAmenity = Extract<AmenityEntry, { _resultPattern: RegExp }>['id'];
 
-/** Every Amenity. Partial on purpose: Airbnb has hundreds more. */
-export const AMENITIES: readonly Amenity[] = _AMENITIES.map((a) => a.id);
-
 export interface AmenityInfo {
+  id: Amenity;
   title: string;
   /** What having the amenity means. */
   description: string;
@@ -84,7 +82,10 @@ export interface AmenityInfo {
   listed: boolean;
 }
 
-/** What each Amenity means. */
-export const AMENITY_INFO: Readonly<Record<Amenity, AmenityInfo>> = Object.fromEntries(
-  _AMENITIES.map((a) => [a.id, { title: a.title, description: a.description, listed: a._resultPattern !== null }]),
-) as Record<Amenity, AmenityInfo>;
+/** Every Amenity and what it means. Partial on purpose: Airbnb has hundreds more. */
+export const AMENITIES: readonly AmenityInfo[] = _AMENITIES.map((a) => ({
+  id: a.id,
+  title: a.title,
+  description: a.description,
+  listed: a._resultPattern !== null,
+}));
