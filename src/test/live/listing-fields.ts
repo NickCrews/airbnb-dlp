@@ -24,6 +24,9 @@ export const FILLED: Record<string, (l: Listing) => boolean> = {
   guestCapacity: (l) => l.guestCapacity !== null,
   host: (l) => l.host !== null,
   photoUrls: (l) => l.photoUrls.length > 0,
+  amenities: (l) => l.amenities != null,
+  // Airbnb renumbering its amenities would leave the list intact and the names null.
+  namedAmenities: (l) => l.amenities?.some((a) => a.id !== null) ?? false,
   beds: (l) => l.beds !== null,
   bathrooms: (l) => l.bathrooms?.count != null,
   propertyType: (l) => l.propertyType !== null,

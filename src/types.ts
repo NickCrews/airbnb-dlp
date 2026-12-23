@@ -1,5 +1,6 @@
 import type { AirbnbError, ErrorCategory } from './errors.ts';
-import type { AMENITIES, PROPERTY_TYPES, ROOM_TYPES } from './reference.ts';
+import type { Amenity, ListedAmenity } from './amenities.ts';
+import type { PROPERTY_TYPES, ROOM_TYPES } from './reference.ts';
 
 /**
  * A decimal string: newer ids have 19 digits, beyond a JS number's precision.
@@ -199,6 +200,7 @@ export interface SearchQuery {
   minBeds?: number;
   minBathrooms?: number;
   propertyGroups?: PropertyGroup[];
+  /** Only listings with all of these. */
   amenities?: Amenity[];
   instantBook?: boolean;
 }
@@ -221,8 +223,6 @@ export type RoomType = (typeof ROOM_TYPES)[number];
 export type PropertyType = (typeof PROPERTY_TYPES)[number];
 /** Search filters property types in only four groups. */
 export type PropertyGroup = 'house' | 'guesthouse' | 'apartment' | 'hotel';
-/** An amenity search can filter on. See AMENITIES. */
-export type Amenity = (typeof AMENITIES)[number];
 
 /**
  * One listing found by one query, streamed as found. Each listing appears once
@@ -289,6 +289,28 @@ export interface Listing {
   host: Host | null;
   /** In the host's order; the first is the cover photo. */
   photoUrls: string[];
+  /**
+   * Every amenity on the listing page, in its order. Null when they could not be read; [] when the page lists none.
+   * Airbnb marks only some missing amenities as not included, so one that is not here is unknown, not absent.
+   */
+  amenities: ListingAmenity[] | null;
+}
+
+export interface ListingAmenity {
+  /**
+   * The same name search filters on, e.g. `a.id === 'kitchen' && a.available`.
+   * Null for the many amenities AMENITIES does not name; use code or title for those.
+   */
+  id: ListedAmenity | null;
+  /**
+   * Airbnb's id without the listing's id, e.g. "pdp_v3_kitchen_dining_96". The number identifies the amenity
+   * within its category; the category is lost when the amenity is not included, as in "pdp_unavailable_8".
+   */
+  code: string;
+  /** Airbnb's wording, which can include what the host added, e.g. "Free washer – In unit". */
+  title: string;
+  /** False for an amenity the page marks as not included. */
+  available: boolean;
 }
 
 export interface Host {

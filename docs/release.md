@@ -48,7 +48,7 @@ Publishing uses npm trusted publishing: npm accepts the workflow's GitHub OIDC i
 
 ## What downstream users should do
 
-The README tells users to depend on `airbnb-dlp@^1` and to keep their lockfile current. A lockfile pins a version, so a repair only reaches them when the lockfile is updated.
+The README tells users to depend on a caret range of the newest major, which `npm install airbnb-dlp` writes, and to keep their lockfile current. A lockfile pins a version, so a repair only reaches them when the lockfile is updated. A caret range does not cross majors, so they move to a new major by hand.
 
 ## Procedures
 

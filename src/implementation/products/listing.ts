@@ -10,7 +10,9 @@ import { AirbnbError } from '../../errors.ts';
 import { MarkerMissingError, ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, asString, distinct, isNumber, isRecord, isString, objects, only } from '../json.ts';
 import { PROPERTY_TYPES } from '../../reference.ts';
-import type { Host, Listing, ListingId, PropertyType, RoomType } from '../../types.ts';
+import { _AMENITIES } from '../../amenities.ts';
+import type { ListedAmenity } from '../../amenities.ts';
+import type { Host, Listing, ListingAmenity, ListingId, PropertyType, RoomType } from '../../types.ts';
 
 /** Airbnb's roomType text, as the listing page shows it, for each RoomType. */
 export const ROOM_TYPE_TEXT: Record<string, RoomType> = {
@@ -206,6 +208,43 @@ function photos(state: unknown): string[] {
   return best;
 }
 
+/** The amenity a listing page's code stands for. Scenic views have their own numbering, where 12 is a mountain view. */
+function amenityId(code: string): ListedAmenity | null {
+  if (/scenic/i.test(code)) return null;
+  for (const a of _AMENITIES) if (a._resultPattern?.test(code)) return a.id;
+  return null;
+}
+
+/** An amenity's id without the listing's id and the index after it: "pdp_v3_kitchen_dining_96_<listing id>-0". */
+function amenityCode(listingId: ListingId, rawId: string): string {
+  const base = rawId.replace(/-\d+$/, '');
+  const suffix = `_${listingId}`;
+  return base.endsWith(suffix) ? base.slice(0, -suffix.length) : rawId;
+}
+
+/** A key like seeAllAmenitiesGroups; the preview groups beside it repeat only the first few. */
+const AMENITY_GROUPS_KEY = /^(?!.*preview).*amenit.*groups$/i;
+
+/** The longest amenity list; null when there is none, or when it has groups but nothing in them reads as an amenity. */
+function amenities(id: ListingId, docs: unknown[]): ListingAmenity[] | null {
+  let best: ListingAmenity[] | null = null;
+  for (const obj of objects(docs)) {
+    for (const [key, groups] of Object.entries(obj)) {
+      if (!AMENITY_GROUPS_KEY.test(key) || !Array.isArray(groups)) continue;
+      const found: ListingAmenity[] = [];
+      for (const item of objects(groups)) {
+        const { id: rawId, title, available } = item;
+        if (!isString(rawId) || !isString(title) || !isBoolean(available)) continue;
+        const code = amenityCode(id, rawId);
+        found.push({ id: amenityId(code), code, title, available });
+      }
+      if (found.length === 0 && groups.length > 0) continue;
+      if (best === null || found.length > best.length) best = found;
+    }
+  }
+  return best;
+}
+
 /** "Room in Hilo · ★4.96 · 1 bedroom · 1 bed · 1.5 private baths" as its parts. */
 function sharingTitleItems(state: unknown): string[] {
   for (const obj of objects(state)) {
@@ -266,6 +305,7 @@ export function parseListing(id: ListingId, response: unknown): Listing {
     registration: registration(json),
     host: host(json),
     photoUrls: photos(json),
+    amenities: amenities(id, json),
   };
 }
 

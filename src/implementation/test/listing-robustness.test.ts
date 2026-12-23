@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { _AMENITIES } from '../../amenities.ts';
 import { isMissingListing, parseListing } from '../products/listing.ts';
 import type { Listing } from '../../types.ts';
 import { MarkerMissingError } from '../parse-errors.ts';
@@ -85,6 +86,64 @@ describe('listing parser', () => {
   it('survives renamed wrappers around the sections', () => {
     const changed = parse(body.replaceAll('"stayProductDetailPage"', '"stayPdp"').replaceAll('"presentation"', '"viewer"'));
     expect(changed).toEqual(baseline);
+  });
+
+  it('reads every amenity, in order and without the listing id', () => {
+    const groups = JSON.parse(body).data.node.pdpPresentation.amenities.seeAllAmenitiesGroups as { amenities: { title: string }[] }[];
+    expect(baseline.amenities!.map((a) => a.title)).toEqual(groups.flatMap((g) => g.amenities.map((a) => a.title)));
+    expect(baseline.amenities!.filter((a) => a.code.includes(id))).toEqual([]);
+    expect(baseline.amenities).toContainEqual({ id: 'kitchen', code: 'pdp_v3_kitchen_dining_8', title: 'Kitchen', available: true });
+  });
+
+  it('survives a renamed amenity list', () => {
+    expect(parse(body.replaceAll('"seeAllAmenitiesGroups"', '"allAmenityGroups"')).amenities).toEqual(baseline.amenities);
+  });
+
+  /** The amenities of the recorded listing with its amenity list replaced. */
+  const amenitiesOf = (groups: unknown) => {
+    const response = JSON.parse(body);
+    response.data.node.pdpPresentation.amenities.seeAllAmenitiesGroups = groups;
+    return parseListing(id, response).amenities;
+  };
+
+  it('names the amenities it knows by number, whatever the category or title, and leaves the rest null', () => {
+    const item = (code: string, title: string, available = true) => ({ id: `${code}_${id}-0`, title, available });
+    const parsed = amenitiesOf([
+      { title: 'All', amenities: [
+        item('pdp_v3_kitchen_dining_96', 'Viking gas stove'),
+        item('pdp_v3_family_72', 'Pack ’n play/Travel crib'),
+        item('null_145', 'Kitchenette'),
+        item('pdp_v3_services_12', 'Pets allowed'),
+        item('pdp_v3_scenic_view_12', 'Mountain view'),
+        item('pdp_v3_kitchen_dining_672', 'Wine glasses'),
+        { id: `toiletries_${id}`, title: 'Toiletries', available: true },
+      ] },
+      { title: 'Not included', amenities: [item('pdp_unavailable_8', 'Kitchen', false)] },
+    ]);
+    expect(parsed).toEqual([
+      { id: 'stove', code: 'pdp_v3_kitchen_dining_96', title: 'Viking gas stove', available: true },
+      { id: 'crib', code: 'pdp_v3_family_72', title: 'Pack ’n play/Travel crib', available: true },
+      { id: 'kitchenette', code: 'null_145', title: 'Kitchenette', available: true },
+      { id: 'pets_allowed', code: 'pdp_v3_services_12', title: 'Pets allowed', available: true },
+      { id: null, code: 'pdp_v3_scenic_view_12', title: 'Mountain view', available: true },
+      { id: null, code: 'pdp_v3_kitchen_dining_672', title: 'Wine glasses', available: true },
+      { id: null, code: 'toiletries', title: 'Toiletries', available: true },
+      { id: 'kitchen', code: 'pdp_unavailable_8', title: 'Kitchen', available: false },
+    ]);
+  });
+
+  it('tells an empty amenity list from one it could not read, and never falls back to the preview', () => {
+    expect(amenitiesOf([])).toEqual([]);
+    expect(amenitiesOf(undefined)).toBeNull();
+    expect(amenitiesOf([{ amenities: [{ name: 'Kitchen' }] }])).toBeNull();
+  });
+
+  it('reads each code as at most one amenity, and no two amenities share an id or a search number', () => {
+    for (let n = 0; n <= 10_000; n++) {
+      expect(_AMENITIES.filter((a) => a._resultPattern?.test(`pdp_v3_services_${n}`)).length, `code number ${n}`).toBeLessThanOrEqual(1);
+    }
+    expect(new Set(_AMENITIES.map((a) => a.id)).size).toBe(_AMENITIES.length);
+    expect(new Set(_AMENITIES.map((a) => a._queryId)).size).toBe(_AMENITIES.length);
   });
 
   it('treats a response with no listing data as something other than a listing', () => {

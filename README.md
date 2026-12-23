@@ -17,7 +17,7 @@ Unofficial; not affiliated with Airbnb, Inc.
 npm install airbnb-dlp
 ```
 
-Every repair of an airbnb.com change is released as a new patch version once its package has passed the live check. Depend on `^1` and keep your lockfile current to get repairs. See [docs/release.md](docs/release.md) for how versions are chosen.
+Every repair of an airbnb.com change is released as a new patch version once its package has passed the live check. Only the newest major version gets repairs. To receive them, keep the caret range `npm install` writes, update your lockfile regularly (`npm update airbnb-dlp`), and move to each new major when it comes out. See [docs/release.md](docs/release.md) for how versions are chosen.
 
 Live fetching needs Node 22+, Bun or Deno. See [Runtimes](#runtimes) for browsers and edge runtimes.
 
@@ -47,7 +47,7 @@ const { error, incomplete } = await search.outcome();
 | Method | Input | Each item |
 |---|---|---|
 | `search` | queries: an area (bounding box or place) plus filters | a `SearchHit`: the query and a listing card |
-| `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, photos |
+| `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, photos, amenities |
 | `calendars` | listing ids | nightly availability with check-in, check-out and night rules |
 | `priceQuotes` | stays | the total, nights and typed line items (nights, discounts, fees) |
 | `reviews` | listing ids | review dates, newest first, and Airbnb's total |
@@ -62,7 +62,23 @@ Listing ids are strings, since newer ids are beyond a JavaScript number's precis
 
 - `bookableStays(calendar, from)` lists every stay a calendar shows as bookable, applying its check-in, check-out and night rules. Feed it to `priceQuotes`.
 - `listingUrl(id)` gives the listing's page on airbnb.com.
-- `AMENITIES`, `PROPERTY_TYPES` and `ROOM_TYPES` list every value of `Amenity`, `PropertyType` and `RoomType`.
+- `PROPERTY_TYPES` and `ROOM_TYPES` list every value of `PropertyType` and `RoomType`.
+- `AMENITIES` lists every `Amenity` with its `id`, `title` and `description`; see [Amenities](#amenities).
+
+### Amenities
+
+An `Amenity` such as `'kitchen'` means the same thing in a search filter and in a listing's results:
+
+```ts
+client.search([{ area, amenities: ['kitchen', 'private_entrance'] }]);
+
+const has = (l: Listing, id: Amenity) => l.amenities?.some((a) => a.id === id && a.available) ?? false;
+const homes = listings.filter((l) => has(l, 'kitchen') && has(l, 'private_entrance'));
+```
+
+`AMENITIES` is partial on purpose: Airbnb has hundreds of amenities, and the library names only commonly useful ones. `Listing.amenities` still has every amenity on the page; one without a name has a null `id`, so match on its `code` or `title`.
+
+An amenity that is not in a listing's list is unknown rather than absent, since Airbnb marks only some as not included (`available: false`). A few, such as step-free access and king beds, never appear there and can only be searched for: their `listed` in `AMENITIES` is false.
 
 ## Bulk calls and errors
 

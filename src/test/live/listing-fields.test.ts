@@ -59,6 +59,7 @@ describe('closed sets', () => {
     registration: null,
     host: null,
     photoUrls: [],
+    amenities: null,
     ...over,
   });
   it('passes recognised and missing values', () => {
