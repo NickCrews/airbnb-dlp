@@ -17,7 +17,7 @@ Unofficial; not affiliated with Airbnb, Inc.
 npm install airbnb-dlp
 ```
 
-Every repair of an airbnb.com change is released as a new patch version once its package has passed the live check. Depend on `^1` and keep your lockfile current to get repairs. See [docs/release.md](docs/release.md) for how versions are chosen.
+Every repair of an airbnb.com change is released as a new patch version once its package has passed the live check. Only the newest major version gets repairs. To receive them, keep the caret range `npm install` writes, update your lockfile regularly (`npm update airbnb-dlp`), and move to each new major when it comes out. See [docs/release.md](docs/release.md) for how versions are chosen.
 
 Live fetching needs Node 22+, Bun or Deno. See [Runtimes](#runtimes) for browsers and edge runtimes.
 
