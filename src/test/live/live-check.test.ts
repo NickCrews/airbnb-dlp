@@ -136,6 +136,8 @@ const FILTERS: { name: string; query: Partial<SearchQuery>; card?: (h: SearchHit
   // Three-bedroom homes are rare in the cheap band, so this filter uses a higher one.
   { name: 'minBedrooms', query: { minBedrooms: 3, nightlyPrice: { min: 250, max: 260 } }, page: (l) => l.bedrooms?.count == null || l.bedrooms.count >= 3 },
   { name: 'propertyGroups', query: { propertyGroups: ['apartment'] }, page: (l) => l.propertyType === null || new Set<PropertyType>(['apartment', 'condominium', 'serviced_apartment', 'loft']).has(l.propertyType) },
+  // Neither is in Airbnb's filter panel, so this also checks that search filters on amenities the panel lacks.
+  { name: 'amenities', query: { amenities: ['dishwasher', 'stove'] }, page: (l) => ['dishwasher', 'stove'].every((id) => l.amenities?.some((a) => a.id === id && a.available)) },
 ];
 
 describe.each(FILTERS)('filter: $name', (filter) => {
@@ -285,7 +287,7 @@ const STARTING_FILL: Record<string, number | undefined> = {
   host: 0.9,
   photoUrls: 0.9,
   amenities: 0.9,
-  knownAmenities: 0.9,
+  namedAmenities: 0.9,
   beds: 0.75,
   bathrooms: 0.9,
   propertyType: undefined,

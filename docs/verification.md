@@ -27,7 +27,7 @@ The live check runs the library against airbnb.com in the reference areas (`cont
 
 The one heavy set is the sustained load: a default client's batch of 500 listings and 500 calendars, about 1,100 requests, past the volume where Airbnb refuses an IP address that goes too fast. It runs on Node in every CI run, so a change's pace is measured against Airbnb before it merges.
 
-The live check uses the library through its public entry point, with two exceptions: it sends requests through the implementation's own transport (`src/implementation/transport/impit.ts`), so it checks the TLS fingerprint users get, and it checks search's amenity ids (`AMENITY_IDS` in `src/implementation/products/search.ts`) against the filter panel in Airbnb's search responses. `LIVE_LIB=<dir>` points it at another build: a package directory with `dist/`, or a checkout with `src/`.
+The live check uses the library through its public entry point, with two exceptions: it sends requests through the implementation's own transport (`src/implementation/transport/impit.ts`), so it checks the TLS fingerprint users get, and it checks the amenity table's search ids (`src/amenities.ts`) against the filter panel in Airbnb's search responses. `LIVE_LIB=<dir>` points it at another build: a package directory with `dist/`, or a checkout with `src/`.
 
 A run writes to `.live-check/out/`: `results.json` (vitest's JSON report), `log.txt`, `recordings.json.gz`, `fill-rates.json`, which the next runs' fill-rate baselines read, and `notices/`.
 

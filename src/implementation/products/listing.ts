@@ -10,7 +10,9 @@ import { AirbnbError } from '../../errors.ts';
 import { MarkerMissingError, ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, asString, distinct, isNumber, isRecord, isString, objects, only } from '../json.ts';
 import { PROPERTY_TYPES } from '../../reference.ts';
-import type { Host, KnownAmenity, Listing, ListingAmenity, ListingId, PropertyType, RoomType } from '../../types.ts';
+import { _AMENITIES } from '../../amenities.ts';
+import type { ListedAmenity } from '../../amenities.ts';
+import type { Host, Listing, ListingAmenity, ListingId, PropertyType, RoomType } from '../../types.ts';
 
 /** Airbnb's roomType text, as the listing page shows it, for each RoomType. */
 export const ROOM_TYPE_TEXT: Record<string, RoomType> = {
@@ -206,50 +208,18 @@ function photos(state: unknown): string[] {
   return best;
 }
 
-/** The number in a listing-page amenity's id for each KnownAmenity. Search numbers some differently: see AMENITY_IDS. */
-export const KNOWN_AMENITY_IDS: Record<KnownAmenity, number> = {
-  tv: 1,
-  wifi: 4,
-  air_conditioning: 5,
-  pool: 7,
-  kitchen: 8,
-  free_parking: 9,
-  pets_allowed: 12,
-  gym: 15,
-  elevator: 21,
-  hot_tub: 25,
-  indoor_fireplace: 27,
-  heating: 30,
-  washer: 33,
-  dryer: 34,
-  smoke_alarm: 35,
-  carbon_monoxide_alarm: 36,
-  dedicated_workspace: 47,
-  self_check_in: 51,
-  private_entrance: 57,
-  microwave: 89,
-  refrigerator: 91,
-  dishwasher: 92,
-  oven: 95,
-  stove: 96,
-  ev_charger: 97,
-  bbq_grill: 99,
-  kitchenette: 145,
-};
-const KNOWN_AMENITY_BY_ID = new Map(Object.entries(KNOWN_AMENITY_IDS).map(([name, n]) => [n, name as KnownAmenity]));
-
-/** The KnownAmenity a code's number stands for. Scenic views have their own numbering, where 12 is a mountain view. */
-function knownAmenity(code: string): KnownAmenity | null {
-  const number = /_(\d+)$/.exec(code)?.[1];
-  if (number === undefined || /scenic/i.test(code)) return null;
-  return KNOWN_AMENITY_BY_ID.get(Number(number)) ?? null;
+/** The amenity a listing page's code stands for. Scenic views have their own numbering, where 12 is a mountain view. */
+function amenityId(code: string): ListedAmenity | null {
+  if (/scenic/i.test(code)) return null;
+  for (const a of _AMENITIES) if (a._resultPattern?.test(code)) return a.id;
+  return null;
 }
 
 /** An amenity's id without the listing's id and the index after it: "pdp_v3_kitchen_dining_96_<listing id>-0". */
-function amenityCode(listingId: ListingId, amenityId: string): string {
-  const base = amenityId.replace(/-\d+$/, '');
+function amenityCode(listingId: ListingId, rawId: string): string {
+  const base = rawId.replace(/-\d+$/, '');
   const suffix = `_${listingId}`;
-  return base.endsWith(suffix) ? base.slice(0, -suffix.length) : amenityId;
+  return base.endsWith(suffix) ? base.slice(0, -suffix.length) : rawId;
 }
 
 /** A key like seeAllAmenitiesGroups; the preview groups beside it repeat only the first few. */
@@ -263,10 +233,10 @@ function amenities(id: ListingId, docs: unknown[]): ListingAmenity[] | null {
       if (!AMENITY_GROUPS_KEY.test(key) || !Array.isArray(groups)) continue;
       const found: ListingAmenity[] = [];
       for (const item of objects(groups)) {
-        const { id: amenityId, title, available } = item;
-        if (!isString(amenityId) || !isString(title) || !isBoolean(available)) continue;
-        const code = amenityCode(id, amenityId);
-        found.push({ known: knownAmenity(code), code, title, available });
+        const { id: rawId, title, available } = item;
+        if (!isString(rawId) || !isString(title) || !isBoolean(available)) continue;
+        const code = amenityCode(id, rawId);
+        found.push({ id: amenityId(code), code, title, available });
       }
       if (found.length === 0 && groups.length > 0) continue;
       if (best === null || found.length > best.length) best = found;

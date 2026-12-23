@@ -6,8 +6,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { AMENITY_IDS } from '../products/search.ts';
-import { isMissingListing, KNOWN_AMENITY_IDS, parseListing } from '../products/listing.ts';
+import { _AMENITIES } from '../../amenities.ts';
+import { isMissingListing, parseListing } from '../products/listing.ts';
 import type { Listing } from '../../types.ts';
 import { MarkerMissingError } from '../parse-errors.ts';
 
@@ -92,7 +92,7 @@ describe('listing parser', () => {
     const groups = JSON.parse(body).data.node.pdpPresentation.amenities.seeAllAmenitiesGroups as { amenities: { title: string }[] }[];
     expect(baseline.amenities!.map((a) => a.title)).toEqual(groups.flatMap((g) => g.amenities.map((a) => a.title)));
     expect(baseline.amenities!.filter((a) => a.code.includes(id))).toEqual([]);
-    expect(baseline.amenities).toContainEqual({ known: 'kitchen', code: 'pdp_v3_kitchen_dining_8', title: 'Kitchen', available: true });
+    expect(baseline.amenities).toContainEqual({ id: 'kitchen', code: 'pdp_v3_kitchen_dining_8', title: 'Kitchen', available: true });
   });
 
   it('survives a renamed amenity list', () => {
@@ -111,6 +111,7 @@ describe('listing parser', () => {
     const parsed = amenitiesOf([
       { title: 'All', amenities: [
         item('pdp_v3_kitchen_dining_96', 'Viking gas stove'),
+        item('pdp_v3_family_72', 'Pack ’n play/Travel crib'),
         item('null_145', 'Kitchenette'),
         item('pdp_v3_services_12', 'Pets allowed'),
         item('pdp_v3_scenic_view_12', 'Mountain view'),
@@ -120,13 +121,14 @@ describe('listing parser', () => {
       { title: 'Not included', amenities: [item('pdp_unavailable_8', 'Kitchen', false)] },
     ]);
     expect(parsed).toEqual([
-      { known: 'stove', code: 'pdp_v3_kitchen_dining_96', title: 'Viking gas stove', available: true },
-      { known: 'kitchenette', code: 'null_145', title: 'Kitchenette', available: true },
-      { known: 'pets_allowed', code: 'pdp_v3_services_12', title: 'Pets allowed', available: true },
-      { known: null, code: 'pdp_v3_scenic_view_12', title: 'Mountain view', available: true },
-      { known: null, code: 'pdp_v3_kitchen_dining_672', title: 'Wine glasses', available: true },
-      { known: null, code: 'toiletries', title: 'Toiletries', available: true },
-      { known: 'kitchen', code: 'pdp_unavailable_8', title: 'Kitchen', available: false },
+      { id: 'stove', code: 'pdp_v3_kitchen_dining_96', title: 'Viking gas stove', available: true },
+      { id: 'crib', code: 'pdp_v3_family_72', title: 'Pack ’n play/Travel crib', available: true },
+      { id: 'kitchenette', code: 'null_145', title: 'Kitchenette', available: true },
+      { id: 'pets_allowed', code: 'pdp_v3_services_12', title: 'Pets allowed', available: true },
+      { id: null, code: 'pdp_v3_scenic_view_12', title: 'Mountain view', available: true },
+      { id: null, code: 'pdp_v3_kitchen_dining_672', title: 'Wine glasses', available: true },
+      { id: null, code: 'toiletries', title: 'Toiletries', available: true },
+      { id: 'kitchen', code: 'pdp_unavailable_8', title: 'Kitchen', available: false },
     ]);
   });
 
@@ -136,11 +138,12 @@ describe('listing parser', () => {
     expect(amenitiesOf([{ amenities: [{ name: 'Kitchen' }] }])).toBeNull();
   });
 
-  it('gives each known amenity its own number, the one search uses except for TV', () => {
-    expect(new Set(Object.values(KNOWN_AMENITY_IDS)).size).toBe(Object.keys(KNOWN_AMENITY_IDS).length);
-    const search = AMENITY_IDS as Record<string, number>;
-    const differ = Object.entries(KNOWN_AMENITY_IDS).filter(([name, n]) => name in search && search[name] !== n);
-    expect(differ).toEqual([['tv', 1]]);
+  it('reads each code as at most one amenity, and no two amenities share an id or a search number', () => {
+    for (let n = 0; n <= 10_000; n++) {
+      expect(_AMENITIES.filter((a) => a._resultPattern?.test(`pdp_v3_services_${n}`)).length, `code number ${n}`).toBeLessThanOrEqual(1);
+    }
+    expect(new Set(_AMENITIES.map((a) => a.id)).size).toBe(_AMENITIES.length);
+    expect(new Set(_AMENITIES.map((a) => a._queryId)).size).toBe(_AMENITIES.length);
   });
 
   it('treats a response with no listing data as something other than a listing', () => {

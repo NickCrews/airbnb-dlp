@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAmenities, isSearchResponse, panelAmenities } from './amenities.ts';
-import { AMENITY_IDS } from '../../implementation/products/search.ts';
+import { checkAmenities, isSearchResponse, PANEL_IDS, panelAmenities } from './amenities.ts';
 import type { Recording } from '../../testing/index.ts';
 import { loadFixtures } from '../load-fixtures.ts';
 
@@ -13,7 +12,7 @@ describe("search's amenity ids", () => {
     for (const r of responses) {
       const panel = panelAmenities(r.response.body);
       expect(panel).not.toBeNull();
-      expect([...panel!.keys()].sort((a, b) => a - b)).toEqual(Object.values(AMENITY_IDS).sort((a, b) => a - b));
+      expect([...panel!.keys()].sort((a, b) => a - b)).toEqual(Object.values(PANEL_IDS).sort((a, b) => a - b));
     }
   });
 });
@@ -56,6 +55,10 @@ describe('the live check on amenities', () => {
     expect(notices.map((n) => n.check)).toEqual(['amenities.new']);
     expect(notices[0]!.message).not.toContain('Beach access');
     expect(notices[0]!.detail).toBe('61 "Beach access"');
+  });
+
+  it('passes when the panel shows an amenity the table has but does not mark as in the panel', () => {
+    expect(checkAmenities([search({ 4: 'Wifi', 25: 'Hot tub', 92: 'Dishwasher' })], ids)).toEqual({ failures: [], notices: [] });
   });
 
   it('files a notice when no search response has a panel', () => {
