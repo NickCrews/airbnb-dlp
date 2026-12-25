@@ -267,8 +267,8 @@ export interface SearchListing {
 
 /**
  * A listing page's details. Airbnb sends the non-nullable location, guest
- * capacity, hosts and amenities for every listing, so when one of them can't
- * be read the listing is a ResponseChanged error.
+ * capacity and hosts for every listing, so when one of them can't be read the
+ * listing is a ResponseChanged error.
  */
 export interface Listing {
   id: ListingId;
@@ -313,10 +313,11 @@ export interface Listing {
   /** In the host's order; the first is the cover photo. */
   photoUrls: string[];
   /**
-   * Every amenity on the listing page, in its order; [] when it lists none.
+   * Every amenity on the listing page, in its order; [] when the page lists none. Null when they could not be read:
+   * for a few listings Airbnb leaves them out of some responses, and fetching the listing again can return them.
    * Airbnb marks only some missing amenities as not included, so one that is not here is unknown, not absent.
    */
-  amenities: ListingAmenity[];
+  amenities: ListingAmenity[] | null;
 }
 
 export interface ListingAmenity {

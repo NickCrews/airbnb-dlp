@@ -60,7 +60,7 @@ describe('closed sets', () => {
     host: { id: '1', name: null, about: null, timeAsHost: null },
     cohosts: [],
     photoUrls: [],
-    amenities: [],
+    amenities: null,
     ...over,
   });
   it('passes recognised and missing values', () => {

@@ -245,8 +245,11 @@ function amenityCode(listingId: ListingId, rawId: string): string {
 /** A key like seeAllAmenitiesGroups; the preview groups beside it repeat only the first few. */
 const AMENITY_GROUPS_KEY = /^(?!.*preview).*amenit.*groups$/i;
 
-/** The longest amenity list. A list whose groups hold nothing that reads as an amenity does not count. */
-function amenities(id: ListingId, docs: unknown[]): ListingAmenity[] {
+/**
+ * The longest amenity list; null when there is none, or when it has groups but nothing in them reads as an amenity.
+ * For a few listings Airbnb sends null on some requests and the list on others, so its absence is not an error.
+ */
+function amenities(id: ListingId, docs: unknown[]): ListingAmenity[] | null {
   let best: ListingAmenity[] | null = null;
   for (const obj of objects(docs)) {
     for (const [key, groups] of Object.entries(obj)) {
@@ -262,7 +265,6 @@ function amenities(id: ListingId, docs: unknown[]): ListingAmenity[] {
       if (best === null || found.length > best.length) best = found;
     }
   }
-  if (best === null) throw new ShapeError('listing response has no amenity list');
   return best;
 }
 

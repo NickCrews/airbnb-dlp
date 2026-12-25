@@ -26,7 +26,7 @@ describe('listing parser', () => {
     expect(baseline.propertyType).not.toBeNull();
     expect(baseline.propertyTypeText).not.toBeNull();
     expect(baseline.guestCapacity).toBeGreaterThan(0);
-    expect(baseline.amenities.length).toBeGreaterThan(0);
+    expect(baseline.amenities!.length).toBeGreaterThan(0);
     expect(baseline.host.timeAsHost).not.toBeNull();
     expect(baseline.photoUrls.length).toBeGreaterThan(0);
   });
@@ -93,8 +93,8 @@ describe('listing parser', () => {
 
   it('reads every amenity, in order and without the listing id', () => {
     const groups = JSON.parse(body).data.node.pdpPresentation.amenities.seeAllAmenitiesGroups as { amenities: { title: string }[] }[];
-    expect(baseline.amenities.map((a) => a.title)).toEqual(groups.flatMap((g) => g.amenities.map((a) => a.title)));
-    expect(baseline.amenities.filter((a) => a.code.includes(id))).toEqual([]);
+    expect(baseline.amenities!.map((a) => a.title)).toEqual(groups.flatMap((g) => g.amenities.map((a) => a.title)));
+    expect(baseline.amenities!.filter((a) => a.code.includes(id))).toEqual([]);
     expect(baseline.amenities).toContainEqual({ id: 'kitchen', code: 'pdp_v3_kitchen_dining_8', title: 'Kitchen', available: true });
   });
 
@@ -137,8 +137,8 @@ describe('listing parser', () => {
 
   it('tells an empty amenity list from one it could not read, and never falls back to the preview', () => {
     expect(amenitiesOf([])).toEqual([]);
-    expect(() => amenitiesOf(undefined)).toThrow(ShapeError);
-    expect(() => amenitiesOf([{ amenities: [{ name: 'Kitchen' }] }])).toThrow(ShapeError);
+    expect(amenitiesOf(undefined)).toBeNull();
+    expect(amenitiesOf([{ amenities: [{ name: 'Kitchen' }] }])).toBeNull();
   });
 
   it('reads each code as at most one amenity, and no two amenities share an id or a search number', () => {
