@@ -111,12 +111,10 @@ describe('closed sets', () => {
     const notices = closedSetNotices([], [], [
       review(null),
       review({ rawText: 'Stayed one night', type: 'length', length: 'one-night' }),
-      review({ rawText: 'Stayed a season', type: 'length', length: null }),
-      review({ rawText: 'Honeymoon', type: 'trip', trip: null }),
-      review({ rawText: 'Stayed in winter', type: 'other' }),
+      review({ rawText: 'Stayed over a month', type: 'other' }),
     ]);
-    expect(notices.map((f) => f.check)).toEqual(['values.stayLength', 'values.tripType', 'values.highlightType']);
-    expect(notices[0]!.message).toContain('1 of 5 reviews');
-    expect(notices[0]!.detail).toBe('"Stayed a season" x1');
+    expect(notices.map((f) => f.check)).toEqual(['values.highlight']);
+    expect(notices[0]!.message).toContain('1 of 3 reviews');
+    expect(notices[0]!.detail).toBe('"Stayed over a month" x1');
   });
 });

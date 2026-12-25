@@ -47,33 +47,35 @@ export function parseReviewsPage(json: unknown): { total: number | null; reviews
       text: asString(r['comments']),
       language: asString(r['language']),
       response: asString(r['response']),
-      highlight: parseHighlight(r['highlightType'], r['reviewHighlight']),
+      highlight: parseHighlight(r['reviewHighlight']),
     });
   }
   return { total: asNumber(dig(root, 'metadata.reviewsCount')), reviews };
 }
 
 /** Keyed by Airbnb's wording in lower case, which is English because every request asks for it. */
-const STAY_LENGTHS: Record<string, StayLength> = {
-  'stayed one night': 'one-night',
-  'stayed a few nights': 'few-nights',
-  'stayed about a week': 'about-a-week',
-  'stayed over a week': 'over-a-week',
-};
+const STAY_LENGTHS = new Map<string, StayLength>([
+  ['stayed one night', 'one-night'],
+  ['stayed a few nights', 'few-nights'],
+  ['stayed about a week', 'about-a-week'],
+  ['stayed over a week', 'over-a-week'],
+]);
 
-const TRIP_TYPES: Record<string, TripType> = {
-  'stayed with kids': 'kids',
-  'stayed with a pet': 'pet',
-  'group trip': 'group',
-};
+const TRIP_TYPES = new Map<string, TripType>([
+  ['stayed with kids', 'kids'],
+  ['stayed with a pet', 'pet'],
+  ['group trip', 'group'],
+]);
 
-/** Null without text: Airbnb sends a highlightType even for a review it shows no label on. */
-export function parseHighlight(type: unknown, text: unknown): Highlight | null {
+/** Goes by the text alone, since Airbnb sends a highlightType even for a review it shows no label on. */
+export function parseHighlight(text: unknown): Highlight | null {
   const rawText = asString(text);
   if (rawText === null) return null;
   const key = rawText.trim().toLowerCase();
-  if (type === 'LENGTH_OF_STAY') return { rawText, type: 'length', length: STAY_LENGTHS[key] ?? null };
-  if (type === 'TYPE_OF_TRIP') return { rawText, type: 'trip', trip: TRIP_TYPES[key] ?? null };
+  const length = STAY_LENGTHS.get(key);
+  if (length) return { rawText, type: 'length', length };
+  const trip = TRIP_TYPES.get(key);
+  if (trip) return { rawText, type: 'trip', trip };
   return { rawText, type: 'other' };
 }
 

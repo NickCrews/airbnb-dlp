@@ -166,19 +166,17 @@ describe('reviews', () => {
     expect(() => parseOne({ createdAt: bare.createdAt })).toThrow('no id');
   });
   it.each([
-    ['LENGTH_OF_STAY', 'Stayed a few nights', { type: 'length', length: 'few-nights' }],
-    ['LENGTH_OF_STAY', 'Stayed about a week', { type: 'length', length: 'about-a-week' }],
-    ['LENGTH_OF_STAY', 'Stayed over a week', { type: 'length', length: 'over-a-week' }],
-    ['LENGTH_OF_STAY', 'Stayed a season', { type: 'length', length: null }],
-    ['TYPE_OF_TRIP', 'Stayed with kids', { type: 'trip', trip: 'kids' }],
-    ['TYPE_OF_TRIP', 'Stayed with a pet', { type: 'trip', trip: 'pet' }],
-    ['TYPE_OF_TRIP', 'Group trip', { type: 'trip', trip: 'group' }],
-    ['TYPE_OF_TRIP', 'Honeymoon', { type: 'trip', trip: null }],
-    ['SEASON', 'Stayed in winter', { type: 'other' }],
-  ])('reads a %s highlight, "%s"', (type, rawText, expected) => {
-    expect(parseHighlight(type, rawText)).toEqual({ rawText, ...expected });
+    ['Stayed a few nights', { type: 'length', length: 'few-nights' }],
+    ['Stayed about a week', { type: 'length', length: 'about-a-week' }],
+    ['Stayed over a week', { type: 'length', length: 'over-a-week' }],
+    ['Stayed with kids', { type: 'trip', trip: 'kids' }],
+    ['Stayed with a pet', { type: 'trip', trip: 'pet' }],
+    ['Group trip', { type: 'trip', trip: 'group' }],
+    ['Stayed over a month', { type: 'other' }],
+  ])('reads the highlight "%s"', (rawText, expected) => {
+    expect(parseHighlight(rawText)).toEqual({ rawText, ...expected });
   });
-  it('has no highlight when Airbnb sends a type without text', () => {
-    expect(parseHighlight('LENGTH_OF_STAY', null)).toBeNull();
+  it('has no highlight when Airbnb sends no text', () => {
+    expect(parseHighlight(null)).toBeNull();
   });
 });

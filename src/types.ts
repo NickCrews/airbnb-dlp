@@ -466,17 +466,15 @@ export type Highlight = {
   | {
       /** rawText: "Stayed one night" */
       type: 'length';
-      /** Null when Airbnb uses wording the library does not know. */
-      length: StayLength | null;
+      length: StayLength;
     }
   | {
       /** rawText: "Stayed with kids" */
       type: 'trip';
-      /** Null when Airbnb uses wording the library does not know. */
-      trip: TripType | null;
+      trip: TripType;
     }
   | {
-      /** A kind of highlight the library does not recognise. */
+      /** Wording the library does not know. It may still describe a length or a kind of trip. */
       type: 'other';
     }
 );
