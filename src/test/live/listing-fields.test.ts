@@ -46,13 +46,13 @@ describe('fill rates', () => {
 describe('closed sets', () => {
   const listing = (over: Partial<Listing>): Listing => ({
     id: '1',
-    location: null,
+    location: { lat: 0, lng: 0, exact: null, verified: null, subtitle: null },
     address: null,
     roomType: 'entire_home',
     roomTypeText: 'Entire home/apt',
     propertyType: 'house',
     propertyTypeText: 'HOUSE',
-    guestCapacity: null,
+    guestCapacity: 2,
     beds: null,
     bedrooms: { count: 2, text: '2 bedrooms' },
     bathrooms: { count: 1, access: 'private', text: '1 bath' },
@@ -60,7 +60,7 @@ describe('closed sets', () => {
     host: { id: '1', name: null, about: null, timeAsHost: null },
     cohosts: [],
     photoUrls: [],
-    amenities: null,
+    amenities: [],
     ...over,
   });
   it('passes recognised and missing values', () => {

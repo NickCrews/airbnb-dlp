@@ -265,15 +265,20 @@ export interface SearchListing {
 
 // ---------------------------------------------------------------- listing
 
+/**
+ * A listing page's details. Airbnb sends the non-nullable location, guest
+ * capacity, hosts and amenities for every listing, so when one of them can't
+ * be read the listing is a ResponseChanged error.
+ */
 export interface Listing {
   id: ListingId;
-  location: (LatLng & {
+  location: LatLng & {
     exact: boolean | null;
     /** Whether Airbnb has verified the location. */
     verified: boolean | null;
     /** A description of the area, e.g. "Anchorage, Alaska, United States". */
     subtitle: string | null;
-  }) | null;
+  };
   /** Set only when the host publishes a street address. */
   address: string | null;
   /** From Airbnb's roomType value; null when Airbnb sends none, or a value we haven't accounted for. */
@@ -284,7 +289,7 @@ export interface Listing {
   propertyType: PropertyType | null;
   /** Airbnb's propertyType value as sent, e.g. "TINY_HOUSE"; null when Airbnb sends none. */
   propertyTypeText: string | null;
-  guestCapacity: number | null;
+  guestCapacity: number;
   /** Airbnb's bed count, as it reports it: a bunk bed counts as 2, and 0 can mean the host entered none. */
   beds: number | null;
   /**
@@ -300,17 +305,17 @@ export interface Listing {
   bathrooms: { count: number | null; access: 'private' | 'dedicated' | 'shared' | null; text: string } | null;
   /** The "Registration Details" text as the host entered it, unparsed. Formats vary by city; some read "Exempt". */
   registration: string | null;
-  /** The primary host. A listing whose hosts can't be read is a ResponseChanged error. */
+  /** The primary host. */
   host: Host;
   /** In Airbnb's order; [] when the listing has none. */
   cohosts: Cohost[];
   /** In the host's order; the first is the cover photo. */
   photoUrls: string[];
   /**
-   * Every amenity on the listing page, in its order. Null when they could not be read; [] when the page lists none.
+   * Every amenity on the listing page, in its order; [] when it lists none.
    * Airbnb marks only some missing amenities as not included, so one that is not here is unknown, not absent.
    */
-  amenities: ListingAmenity[] | null;
+  amenities: ListingAmenity[];
 }
 
 export interface ListingAmenity {

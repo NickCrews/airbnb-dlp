@@ -245,8 +245,8 @@ function amenityCode(listingId: ListingId, rawId: string): string {
 /** A key like seeAllAmenitiesGroups; the preview groups beside it repeat only the first few. */
 const AMENITY_GROUPS_KEY = /^(?!.*preview).*amenit.*groups$/i;
 
-/** The longest amenity list; null when there is none, or when it has groups but nothing in them reads as an amenity. */
-function amenities(id: ListingId, docs: unknown[]): ListingAmenity[] | null {
+/** The longest amenity list. A list whose groups hold nothing that reads as an amenity does not count. */
+function amenities(id: ListingId, docs: unknown[]): ListingAmenity[] {
   let best: ListingAmenity[] | null = null;
   for (const obj of objects(docs)) {
     for (const [key, groups] of Object.entries(obj)) {
@@ -262,6 +262,7 @@ function amenities(id: ListingId, docs: unknown[]): ListingAmenity[] | null {
       if (best === null || found.length > best.length) best = found;
     }
   }
+  if (best === null) throw new ShapeError('listing response has no amenity list');
   return best;
 }
 
@@ -289,7 +290,6 @@ export function parseListing(id: ListingId, response: unknown): Listing {
   const location = findLocation(json);
   const lat = location?.lat ?? null;
   const lng = location?.lng ?? null;
-  const exact = location?.exact ?? null;
 
   const roomTypes = distinct(json, 'roomType', isString);
   const roomTypeText = roomTypes.length === 1 ? roomTypes[0]! : (roomTypes.find((t) => t in ROOM_TYPE_TEXT) ?? null);
@@ -301,7 +301,8 @@ export function parseListing(id: ListingId, response: unknown): Listing {
     // Nothing in the response reads as a listing: Airbnb served something else.
     throw new MarkerMissingError('listing response has none of the listing data');
   }
-  if (lat === null || lng === null) throw new ShapeError('listing response has no coordinate');
+  if (!location || lat === null || lng === null) throw new ShapeError('listing response has no coordinate');
+  if (guestCapacity === null) throw new ShapeError('listing response has no single guest capacity');
 
   const lines = [...overviewItems(json), ...sharingTitleItems(json)];
   const bedrooms = pickLine(lines, /\bbedrooms?\b|^\s*studio\s*$/i, (t) => ({ count: parseBedrooms(t) }));
@@ -312,8 +313,8 @@ export function parseListing(id: ListingId, response: unknown): Listing {
 
   return {
     id,
-    location: { lat, lng, exact, verified: location?.verified ?? null, subtitle: location?.subtitle ?? null },
-    address: location?.address ?? null,
+    location: { lat, lng, exact: location.exact, verified: location.verified, subtitle: location.subtitle },
+    address: location.address,
     roomType: roomTypeText ? (ROOM_TYPE_TEXT[roomTypeText] ?? null) : null,
     roomTypeText,
     propertyType: propertyTypeText === null ? null : toPropertyType(propertyTypeText),

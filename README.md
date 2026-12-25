@@ -92,7 +92,7 @@ An `Amenity` such as `'kitchen'` means the same thing in a search filter and in 
 ```ts
 client.search([{ area, amenities: ['kitchen', 'private_entrance'] }]);
 
-const has = (l: Listing, id: Amenity) => l.amenities?.some((a) => a.id === id && a.available) ?? false;
+const has = (l: Listing, id: Amenity) => l.amenities.some((a) => a.id === id && a.available);
 const homes = listings.filter((l) => has(l, 'kitchen') && has(l, 'private_entrance'));
 ```
 
