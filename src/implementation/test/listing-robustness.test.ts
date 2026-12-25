@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { _AMENITIES } from '../../amenities.ts';
 import { isMissingListing, parseListing } from '../products/listing.ts';
 import type { Listing } from '../../types.ts';
-import { MarkerMissingError } from '../parse-errors.ts';
+import { MarkerMissingError, ShapeError } from '../parse-errors.ts';
 
 const fixture = JSON.parse(gunzipSync(readFileSync(new URL('../../../fixtures/listings/anchorage-ak.json.gz', import.meta.url))).toString());
 const body = (fixture.recordings as { request: { url: string }; response: { body: string } }[]).find((r) =>
@@ -27,7 +27,7 @@ describe('listing parser', () => {
     expect(baseline.propertyType).not.toBeNull();
     expect(baseline.propertyTypeText).not.toBeNull();
     expect(baseline.guestCapacity).not.toBeNull();
-    expect(baseline.host?.timeAsHost).not.toBeNull();
+    expect(baseline.host.timeAsHost).not.toBeNull();
     expect(baseline.photoUrls.length).toBeGreaterThan(0);
   });
 
@@ -64,11 +64,10 @@ describe('listing parser', () => {
     for (const l of parsed) {
       expect(l.location?.subtitle, l.id).toMatch(/\S/);
       expect(typeof l.location?.verified, l.id).toBe('boolean');
-      expect(l.host?.id, l.id).toMatch(/^\d+$/);
-      expect(l.host?.name, l.id).toMatch(/\S/);
-      expect(l.hosts?.[0], l.id).toEqual({ id: l.host!.id, role: 'primary', name: l.host!.name });
+      expect(l.host.id, l.id).toMatch(/^\d+$/);
+      expect(l.host.name, l.id).toMatch(/\S/);
     }
-    expect(parsed.flatMap((l) => l.hosts ?? []).filter((h) => h.role === 'cohost' && h.name).length).toBeGreaterThan(0);
+    expect(parsed.flatMap((l) => l.cohosts).filter((c) => c.name).length).toBeGreaterThan(0);
   });
 
   it('takes the verified flag from the location, not from the host', () => {
@@ -158,33 +157,24 @@ describe('listing parser', () => {
   };
   const user = (n: number, name?: string) => ({ __typename: 'ContextualUser', id: btoa(`ContextualUser:${n}`), displayFirstName: name });
 
-  it('lists the primary host, named by the host card, then the co-hosts in order', () => {
-    const found = altered((node) => {
+  it('reads the primary host, named by the host card, and the other co-hosts in order', () => {
+    const { host, cohosts } = altered((node) => {
       node['contextualPrimaryHost'] = user(1);
       node['cohosts'] = [user(3, 'Ana'), user(2), user(3, 'Ana'), user(1, 'Primary')];
-    }).hosts;
-    expect(baseline.host?.name).toMatch(/\S/);
-    expect(found).toEqual([
-      { id: '1', role: 'primary', name: baseline.host!.name },
-      { id: '3', role: 'cohost', name: 'Ana' },
-      { id: '2', role: 'cohost', name: null },
-    ]);
+    });
+    expect(baseline.host.name).toMatch(/\S/);
+    expect(host).toEqual({ ...baseline.host, id: '1' });
+    expect(cohosts).toEqual([{ id: '3', name: 'Ana' }, { id: '2', name: null }]);
   });
 
-  it('lists only the primary host of a listing without co-hosts', () => {
-    expect(altered((node) => void (node['cohosts'] = [])).hosts!.map((h) => h.role)).toEqual(['primary']);
+  it('returns no co-hosts for a listing without any', () => {
+    expect(altered((node) => void (node['cohosts'] = [])).cohosts).toEqual([]);
   });
 
-  it('keeps the primary host when the co-host list is missing, and leaves hosts null', () => {
-    const listing = altered((node) => delete node['cohosts']);
-    expect(listing.host).toEqual(baseline.host);
-    expect(listing.hosts).toBeNull();
-  });
-
-  it('returns null for both when the primary host is missing', () => {
-    const listing = altered((node) => delete node['contextualPrimaryHost']);
-    expect(listing.host).toBeNull();
-    expect(listing.hosts).toBeNull();
+  it('rejects a response whose primary host, co-host list or co-host id is missing', () => {
+    expect(() => altered((node) => delete node['contextualPrimaryHost'])).toThrow(ShapeError);
+    expect(() => altered((node) => delete node['cohosts'])).toThrow(ShapeError);
+    expect(() => altered((node) => void (node['cohosts'] = [{ displayFirstName: 'Ana' }]))).toThrow(ShapeError);
   });
 
   it('treats a response with no listing data as something other than a listing', () => {

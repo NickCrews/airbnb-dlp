@@ -300,12 +300,10 @@ export interface Listing {
   bathrooms: { count: number | null; access: 'private' | 'dedicated' | 'shared' | null; text: string } | null;
   /** The "Registration Details" text as the host entered it, unparsed. Formats vary by city; some read "Exempt". */
   registration: string | null;
-  host: Host | null;
-  /**
-   * Everyone who hosts the listing: the primary host first, then the co-hosts in Airbnb's order.
-   * Null when they could not be read; never [], since every listing has a primary host.
-   */
-  hosts: ListingHost[] | null;
+  /** The primary host. A listing whose hosts can't be read is a ResponseChanged error. */
+  host: Host;
+  /** In Airbnb's order; [] when the listing has none. */
+  cohosts: Cohost[];
   /** In the host's order; the first is the cover photo. */
   photoUrls: string[];
   /**
@@ -332,21 +330,17 @@ export interface ListingAmenity {
   available: boolean;
 }
 
-/** The primary host's card on the listing page. */
-export interface Host {
-  /** The same id as the primary host's in Listing.hosts. */
+/** A user who helps the primary host run the listing. The page gives no bio or time as host for them. */
+export interface Cohost {
   id: HostId;
   /** A first name or a business name. */
   name: string | null;
-  about: string | null;
-  timeAsHost: { years: number; months: number } | null;
 }
 
-export interface ListingHost {
-  id: HostId;
-  role: 'primary' | 'cohost';
-  /** A first name or a business name. */
-  name: string | null;
+/** The primary host, with the details on their card on the listing page. */
+export interface Host extends Cohost {
+  about: string | null;
+  timeAsHost: { years: number; months: number } | null;
 }
 
 // ---------------------------------------------------------------- calendar, quote, reviews

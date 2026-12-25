@@ -12,7 +12,7 @@ import { asArray, asNumber, asRecord, asString, distinct, isNumber, isRecord, is
 import { PROPERTY_TYPES } from '../../reference.ts';
 import { _AMENITIES } from '../../amenities.ts';
 import type { ListedAmenity } from '../../amenities.ts';
-import type { Host, Listing, ListingAmenity, ListingHost, ListingId, PropertyType, RoomType } from '../../types.ts';
+import type { Cohost, Host, Listing, ListingAmenity, ListingId, PropertyType, RoomType } from '../../types.ts';
 
 /** Airbnb's roomType text, as the listing page shows it, for each RoomType. */
 export const ROOM_TYPE_TEXT: Record<string, RoomType> = {
@@ -189,28 +189,25 @@ function hostCard(docs: unknown[]): Omit<Host, 'id'> {
 }
 
 /**
- * The primary host and everyone who hosts the listing, by their ContextualUser
- * ids. One object holds both, under keys like contextualPrimaryHost and
- * cohosts. Without a co-host list, hosts is null, so a renamed key does not
- * pass for a listing without co-hosts. The primary host has no name there, so
- * it comes from the host card.
+ * The primary host and the co-hosts, by their ContextualUser ids. One object
+ * holds both, under keys like contextualPrimaryHost and cohosts. Every listing
+ * has a primary host and a co-host list, if an empty one, so a response where
+ * either can't be read has changed shape.
  */
-function hostFields(docs: unknown[]): Pick<Listing, 'host' | 'hosts'> {
-  let host: Host | null = null;
+function hostFields(docs: unknown[]): Pick<Listing, 'host' | 'cohosts'> {
   for (const obj of objects(docs)) {
     const id = decodeNodeId(firstKey(obj, /^contextual_?primary_?host$/i, isRecord)?.['id'], 'ContextualUser');
-    if (!id) continue;
-    host ??= { id, ...hostCard(docs) };
-    const cohosts = firstKey(obj, /^co_?hosts$/i, Array.isArray);
-    if (id !== host.id || !cohosts) continue;
-    const hosts: ListingHost[] = [{ id, role: 'primary', name: host.name }];
-    for (const user of cohosts.map(asRecord)) {
+    const users = firstKey(obj, /^co_?hosts$/i, Array.isArray);
+    if (!id || !users) continue;
+    const cohosts: Cohost[] = [];
+    for (const user of users.map(asRecord)) {
       const cohostId = decodeNodeId(user['id'], 'ContextualUser');
-      if (cohostId && !hosts.some((h) => h.id === cohostId)) hosts.push({ id: cohostId, role: 'cohost', name: asString(user['displayFirstName']) });
+      if (!cohostId) throw new ShapeError('listing response has a co-host without an id');
+      if (cohostId !== id && !cohosts.some((c) => c.id === cohostId)) cohosts.push({ id: cohostId, name: asString(user['displayFirstName']) });
     }
-    return { host, hosts };
+    return { host: { id, ...hostCard(docs) }, cohosts };
   }
-  return { host, hosts: null };
+  throw new ShapeError('listing response has no primary host and co-host list');
 }
 
 /** The longest media tour, in the host's order. Hero media is reordered for the header collage. */
