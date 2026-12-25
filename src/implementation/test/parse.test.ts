@@ -56,7 +56,6 @@ describe('search card', () => {
       name: 'Cozy cabin',
       location: { lat: 61.2, lng: -149.9 },
       rating: 4.96,
-      reviewCount: 1050,
       badges: ['GUEST_FAVORITE'],
       price: {
         per: 'stay',
@@ -68,7 +67,8 @@ describe('search card', () => {
   });
   it('skips results that are not stays', () => expect(parseSearchListing({ __typename: 'Ad' }, 'USD')).toBeNull());
   it('reads ratings with and without counts', () => {
-    expect(parseRating('4.8')).toEqual({ rating: 4.8, reviewCount: null });
-    expect(parseRating('New')).toEqual({ rating: null, reviewCount: null });
+    expect(parseRating('4.8')).toBe(4.8);
+    expect(parseRating('4.96 (1,050)')).toBe(4.96);
+    expect(parseRating('New')).toBeNull();
   });
 });

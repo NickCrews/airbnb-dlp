@@ -20,6 +20,7 @@ import { addDays, safeToday } from '../../dates.ts';
 import type { BBox, Calendar, Listing, Outcome, Price, PropertyType, Result, Reviews, SearchHit, SearchQuery, Stay } from '../../types.ts';
 import { checkAmenities } from './amenities.ts';
 import { checkPricesAddUp } from './prices.ts';
+import { checkRepliesSent, checkReviewCounts } from './reviews.ts';
 import { call, expectCompleted, errorCounts, fillRateHistory, lib, log, newClient, oneLine, recordings, saveRecordings, sampleEvenly, share, skipAfterBlock, writeNotice, writeOutput } from './harness.ts';
 import { closedSetNotices, fillFloor, fillRates, MIN_SAMPLE, sampleShare } from './listing-fields.ts';
 
@@ -304,9 +305,10 @@ describe('monthly prices', () => {
   });
 });
 
-describe('reviews', () => {
-  let reviews: Result<string, Reviews>[] = [];
+let reviews: Result<string, Reviews>[] = [];
+const eachReview = () => ok(reviews).flatMap((r) => r.reviews);
 
+describe('reviews', () => {
   it('fetches up to 24 reviews of two listings from each area, in at most 8 requests', async () => {
     const fetched = await call('reviews', () => client.reviews(twoPerArea(), { limit: 24, maxRequests: 8 }));
     reviews = fetched.items;
@@ -318,10 +320,35 @@ describe('reviews', () => {
     expect(share(reviews, (r) => r.ok), `share parsed; failures: ${errorCounts(reviews)}`).toBeGreaterThanOrEqual(0.875);
   });
 
+  it('returns reviews, and totals that agree with them', ({ skip }) => {
+    if (ok(reviews).length === 0) skip('nothing parsed');
+    const failures = checkReviewCounts(ok(reviews));
+    if (failures.length > 0) expect.fail(failures.map((f) => f.message).join('; '));
+  });
+
+  it('Airbnb still sends the field that holds the host’s reply', ({ skip }) => {
+    if (eachReview().length === 0) skip('no reviews to judge');
+    const failures = checkRepliesSent(recordings());
+    if (failures.length > 0) expect.fail(failures.map((f) => f.message).join('; '));
+  });
+
   it('dates no review in the future', () => {
     const tomorrow = Date.now() + 86_400_000;
     const bad = ok(reviews).filter((r) => r.reviews.some((v) => Date.parse(v.createdAt) > tomorrow));
     expect(bad.map((r) => r.id), 'listings with reviews dated in the future').toEqual([]);
+  });
+
+  it.for([
+    ['rating', 0.9],
+    ['highlight', 0.75],
+  ] as const)('gives the %s of at least %d of them', ([field, floor], { skip }) => {
+    if (eachReview().length === 0) skip('nothing fetched');
+    expect(share(eachReview(), (r) => r[field] !== null), `share of reviews with a ${field}`).toBeGreaterThanOrEqual(floor);
+  });
+
+  it('rates every review from 1 to 5 stars', () => {
+    const bad = eachReview().filter((r) => r.rating !== null && (r.rating < 1 || r.rating > 5));
+    expect(bad.map((r) => r.id), 'reviews with a rating outside 1 to 5').toEqual([]);
   });
 });
 
@@ -389,13 +416,13 @@ describe('closed sets', () => {
    * changes the public contract and waits for the maintainer, and the run
    * should not stay red meanwhile.
    */
-  it('files each listing field or price line item value we haven’t accounted for as a notice', () => {
+  it('files each listing field, price line item or review highlight value we haven’t accounted for as a notice', () => {
     const prices = [
       ...cardPrices([...[...hitsByArea.values()].flat(), ...monthlyHits]),
       ...ok(quotes),
       ...ok(monthlyQuotes),
     ];
-    for (const notice of closedSetNotices(listings(), prices)) writeNotice(notice);
+    for (const notice of closedSetNotices(listings(), prices, eachReview())) writeNotice(notice);
   });
 });
 

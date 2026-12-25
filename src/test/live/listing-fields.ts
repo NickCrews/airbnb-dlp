@@ -1,10 +1,10 @@
 /**
- * How the live check judges the fields of sampled listings and the line items
- * of prices: fill rates and their rolling baseline, and values outside a
+ * How the live check judges the fields of sampled listings, the line items of
+ * prices and the highlights of reviews: fill rates and their rolling baseline, and values outside a
  * closed set. Pure functions, unit-tested in listing-fields.test.ts.
  */
 import type { Finding } from './finding.ts';
-import type { LineItem, Listing, Price, PropertyType } from '../../types.ts';
+import type { LineItem, Listing, Price, PropertyType, Review } from '../../types.ts';
 
 /** Below this many listings a share says too little to judge, so it is left out. */
 export const MIN_SAMPLE = 5;
@@ -90,15 +90,23 @@ const PRICE_CLOSED_SETS: Record<string, (i: LineItem) => string | null> = {
   lineItemType: (i) => (i.type === 'other' ? i.rawText : null),
 };
 
+/** For each field, a review highlight's text when the library could not name it. */
+const REVIEW_CLOSED_SETS: Record<string, (r: Review) => string | null> = {
+  stayLength: ({ highlight: h }) => (h?.type === 'length' && h.length === null ? h.rawText : null),
+  tripType: ({ highlight: h }) => (h?.type === 'trip' && h.trip === null ? h.rawText : null),
+  highlightType: ({ highlight: h }) => (h?.type === 'other' ? h.rawText : null),
+};
+
 /**
  * A notice for each closed-set field with values the library maps to null,
  * which a consumer cannot tell from a missing value. The message gives field
  * and count; the values themselves go in detail.
  */
-export function closedSetNotices(listings: Listing[], prices: Price[] = []): Finding[] {
+export function closedSetNotices(listings: Listing[], prices: Price[] = [], reviews: Review[] = []): Finding[] {
   return [
     ...unaccounted(CLOSED_SETS, listings, 'listings'),
     ...unaccounted(PRICE_CLOSED_SETS, prices.flatMap((p) => p.items), 'price line items'),
+    ...unaccounted(REVIEW_CLOSED_SETS, reviews, 'reviews'),
   ];
 }
 

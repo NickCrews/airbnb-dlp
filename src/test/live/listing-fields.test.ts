@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Listing } from '../../types.ts';
+import type { Listing, Review } from '../../types.ts';
 import { closedSetNotices, fillFloor, fillRates } from './listing-fields.ts';
 
 describe('fill rates', () => {
@@ -103,5 +103,20 @@ describe('closed sets', () => {
     expect(notices.map((f) => f.check)).toEqual(['values.discountType']);
     expect(notices[0]!.message).toContain('2 of 4 price line items');
     expect(notices[0]!.detail).toBe('"Holiday deal" x2');
+  });
+  it('notes review highlights the library cannot name', () => {
+    const review = (highlight: Review['highlight']): Review => ({
+      id: '1', createdAt: '2026-10-30T00:00:00Z', rating: 5, text: 'Great', language: 'en', response: null, highlight,
+    });
+    const notices = closedSetNotices([], [], [
+      review(null),
+      review({ rawText: 'Stayed one night', type: 'length', length: 'one-night' }),
+      review({ rawText: 'Stayed over a month', type: 'length', length: null }),
+      review({ rawText: 'Honeymoon', type: 'trip', trip: null }),
+      review({ rawText: 'Stayed in winter', type: 'other' }),
+    ]);
+    expect(notices.map((f) => f.check)).toEqual(['values.stayLength', 'values.tripType', 'values.highlightType']);
+    expect(notices[0]!.message).toContain('1 of 5 reviews');
+    expect(notices[0]!.detail).toBe('"Stayed over a month" x1');
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseHighlight, parseReviewsPage } from '../products/reviews.ts';
 import { fakeTransport, graphqlVariables, ok, testClient } from './helpers.ts';
 
 const json = (o: unknown) => ok(JSON.stringify(o));
@@ -107,7 +108,7 @@ describe('reviews', () => {
         stayProductDetailPage: {
           reviews: {
             metadata: { reviewsCount: 30 },
-            reviews: Array.from({ length: n }, (_, i) => ({ createdAt: new Date(Date.UTC(2026, 9, 30 - offset - i)).toISOString() })),
+            reviews: Array.from({ length: n }, (_, i) => ({ id: String(offset + i), comments: 'Great', language: 'en', createdAt: new Date(Date.UTC(2026, 9, 30 - offset - i)).toISOString() })),
           },
         },
       },
@@ -132,5 +133,62 @@ describe('reviews', () => {
     });
     const { items } = await testClient(t).reviews(['42'], { limit: 5 }).all();
     expect(items[0]!.ok && items[0]!.value.reviews).toHaveLength(5);
+  });
+  const parseOne = (review: object) =>
+    parseReviewsPage({ data: { presentation: { stayProductDetailPage: { reviews: { metadata: { reviewsCount: 1 }, reviews: [review] } } } } }).reviews[0];
+  it('reads every field, keeping the text as the guest wrote it', () => {
+    expect(
+      parseOne({
+        id: '7',
+        createdAt: '2026-10-30T00:00:00Z',
+        rating: 4,
+        comments: 'Sehr sauber.<br/>Gerne wieder',
+        language: 'de',
+        localizedReview: { comments: 'Very clean.<br/>Would return' },
+        response: 'Danke!',
+        highlightType: 'LENGTH_OF_STAY',
+        reviewHighlight: 'Stayed one night',
+      }),
+    ).toEqual({
+      id: '7',
+      createdAt: '2026-10-30T00:00:00Z',
+      rating: 4,
+      text: 'Sehr sauber.<br/>Gerne wieder',
+      language: 'de',
+      response: 'Danke!',
+      highlight: { rawText: 'Stayed one night', type: 'length', length: 'one-night' },
+    });
+  });
+  const bare = { id: '7', createdAt: '2026-10-30T00:00:00Z', comments: 'Great', language: 'en' };
+  it('returns null for a rating, reply or highlight the review lacks', () => {
+    const { comments: text, ...rest } = bare;
+    expect(parseOne(bare)).toEqual({ ...rest, text, rating: null, response: null, highlight: null });
+  });
+  it.each(['id', 'createdAt', 'comments', 'language'])('rejects a review without %s', (key) => {
+    expect(() => parseOne({ ...bare, [key]: undefined })).toThrow(`no ${key}`);
+  });
+  it('rejects a response without the total', () => {
+    expect(() => parseReviewsPage({ data: { presentation: { stayProductDetailPage: { reviews: { reviews: [] } } } } })).toThrow('no reviewsCount');
+  });
+  it('reads just the total with a limit of 0', async () => {
+    const t = fakeTransport((req) => json(page(graphqlVariables(req).pdpReviewsRequest.limit, 0)));
+    const { items } = await testClient(t).reviews(['42'], { limit: 0 }).all();
+    expect(items[0]!.ok && items[0]!.value).toEqual({ id: '42', total: 30, reviews: [] });
+  });
+  it.each([
+    ['LENGTH_OF_STAY', 'Stayed a few nights', { type: 'length', length: 'few-nights' }],
+    ['LENGTH_OF_STAY', 'Stayed about a week', { type: 'length', length: 'about-a-week' }],
+    ['LENGTH_OF_STAY', 'Stayed over a week', { type: 'length', length: 'over-a-week' }],
+    ['LENGTH_OF_STAY', 'Stayed over a month', { type: 'length', length: null }],
+    ['TYPE_OF_TRIP', 'Stayed with kids', { type: 'trip', trip: 'kids' }],
+    ['TYPE_OF_TRIP', 'Stayed with a pet', { type: 'trip', trip: 'pet' }],
+    ['TYPE_OF_TRIP', 'Group trip', { type: 'trip', trip: 'group' }],
+    ['TYPE_OF_TRIP', 'Honeymoon', { type: 'trip', trip: null }],
+    ['SEASON', 'Stayed in winter', { type: 'other' }],
+  ])('reads a %s highlight, "%s"', (type, rawText, expected) => {
+    expect(parseHighlight(type, rawText)).toEqual({ rawText, ...expected });
+  });
+  it('has no highlight when Airbnb sends a type without text', () => {
+    expect(parseHighlight('LENGTH_OF_STAY', null)).toBeNull();
   });
 });

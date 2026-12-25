@@ -250,7 +250,6 @@ export interface SearchListing {
   /** Jittered unless the host shows the exact location; see Listing.location.exact. */
   location: LatLng | null;
   rating: number | null;
-  reviewCount: number | null;
   badges: string[];
   /**
    * A price quote for this listing. If the search has no date range, Airbnb prices a stay length it
@@ -434,13 +433,56 @@ export type FeeType = 'resort' | 'management';
 
 export interface Reviews {
   id: ListingId;
-  /** Airbnb's count of all reviews. */
-  total: number | null;
+  /** Airbnb's count of all the listing's reviews, which `limit` does not change. */
+  total: number;
   /** Newest first. */
   reviews: Review[];
 }
 
 export interface Review {
+  id: string;
   /** ISO 8601 UTC timestamp. */
   createdAt: string;
+  /** Stars, 1 to 5. Null for a few old reviews that have none. */
+  rating: number | null;
+  /** In the language the guest wrote it in. Line breaks are <br/> tags. */
+  text: string;
+  /** The language code of `text`, e.g. "en". */
+  language: string;
+  /** The host's public reply; null when there is none. */
+  response: string | null;
+  /** Airbnb's label for the stay; null when it sends none. */
+  highlight: Highlight | null;
 }
+
+/**
+ * How long the guest stayed, or what kind of trip it was. Airbnb labels a review with one or the other,
+ * so a 'trip' highlight leaves the length unknown, and a 'length' highlight says nothing about who came.
+ */
+export type Highlight = {
+  /** Airbnb's wording, e.g. "Stayed a few nights". */
+  rawText: string;
+} & (
+  | {
+      /** rawText: "Stayed one night" */
+      type: 'length';
+      /** Null when Airbnb uses wording the library does not know. */
+      length: StayLength | null;
+    }
+  | {
+      /** rawText: "Stayed with kids" */
+      type: 'trip';
+      /** Null when Airbnb uses wording the library does not know. */
+      trip: TripType | null;
+    }
+  | {
+      /** Neither a length nor a kind of trip: a highlight type the library does not know. */
+      type: 'other';
+    }
+);
+
+/** Airbnb's wording for each: "Stayed one night", "Stayed a few nights", "Stayed about a week", "Stayed over a week". */
+export type StayLength = 'one-night' | 'few-nights' | 'about-a-week' | 'over-a-week';
+
+/** Airbnb's wording for each: "Stayed with kids", "Stayed with a pet", "Group trip". */
+export type TripType = 'kids' | 'pet' | 'group';
