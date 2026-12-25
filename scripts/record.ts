@@ -2,12 +2,15 @@
  * Records fixtures from live airbnb.com: `pnpm record [product ...]`.
  *
  * Each product keeps one fixture per reference area, holding the complete
- * exchanges of a small call. Re-recording replaces the file. Products:
- * search, listings, calendars, priceQuotes, reviews (default: all).
+ * exchanges of a small call. Search and price quotes also have a `monthly`
+ * fixture, for stays long enough that Airbnb prices them by the month.
+ * Re-recording replaces the file. Products: search, listings, calendars,
+ * priceQuotes, reviews (default: all).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { REFERENCE_AREAS } from '../contract/reference-areas.ts';
+import { REFERENCE_AREAS, referenceArea } from '../contract/reference-areas.ts';
+import { addDays, safeToday } from '../src/dates.ts';
 import { bookableStays, createClient } from '../src/entry-native.ts';
 import { recordingTransport } from '../src/testing/index.ts';
 import { impitTransport } from '../src/implementation/transport/impit.ts';
@@ -37,30 +40,38 @@ function save(fixture: Fixture): void {
  */
 function smallQuery(area: (typeof areas)[number]): SearchQuery {
   const { bbox } = area;
-  if (area.kind === 'rural') return { area: { bbox }, nightlyPrice: { min: 100, max: 150 } };
+  if (area.kind === 'rural') return { area: { bbox }, price: { per: 'night', min: 100, max: 150 } };
   const lat = (bbox.south + bbox.north) / 2;
   const lng = (bbox.west + bbox.east) / 2;
   return {
     area: { bbox: { south: lat - 0.01, north: lat + 0.01, west: lng - 0.015, east: lng + 0.015 } },
-    nightlyPrice: { min: 75, max: 300 },
+    price: { per: 'night', min: 75, max: 300 },
   };
 }
 
 const calendars = new Map<string, Calendar[]>();
 
+const monthlyCheckIn = addDays(safeToday(Date.now()), 60);
+const monthlyStay = (nights: number) => ({ checkIn: monthlyCheckIn, checkOut: addDays(monthlyCheckIn, nights) });
+
 for (const product of wanted) {
-  for (const area of [...areas.map((a) => a.id), 'missing']) {
+  for (const area of [...areas.map((a) => a.id), 'missing', 'monthly']) {
     // Reviews of a missing listing fail with a generic error, so there is no missing-listing fixture for them.
     if (area === 'missing' && (product === 'search' || product === 'reviews')) continue;
+    if (area === 'monthly' && product !== 'search' && product !== 'priceQuotes') continue;
     const transport = recordingTransport(impitTransport());
     const client = createClient({ transport });
     const areaIds = ids[area] ?? [];
     let inputs: unknown[];
     let outcome;
     if (product === 'search') {
-      inputs = [smallQuery(areas.find((a) => a.id === area)!)];
+      inputs = [
+        area === 'monthly'
+          ? { area: { bbox: referenceArea('hilo-hi').bbox }, stay: monthlyStay(30), price: { per: 'month', min: 3000, max: 3500 } }
+          : smallQuery(referenceArea(area)),
+      ];
       // One place query, so the fixtures cover resolving a place to its map area.
-      if (area === 'hilo-hi') inputs.push({ area: { place: 'Hilo, HI' }, nightlyPrice: { min: 100, max: 110 } });
+      if (area === 'hilo-hi') inputs.push({ area: { place: 'Hilo, HI' }, price: { per: 'night', min: 100, max: 110 } });
       const { items, outcome: o } = await client.search(inputs as SearchQuery[]).all();
       outcome = o;
       ids[area] = [...new Set(items.map((h) => h.listing.id))].slice(0, 2).concat(ids[area] ?? []).slice(0, 2);
@@ -72,6 +83,9 @@ for (const product of wanted) {
       const { items, outcome: o } = await client.calendars(areaIds, RECORD_OPTIONS.calendars).all();
       outcome = o;
       calendars.set(area, items.flatMap((r) => (r.ok ? [r.value] : [])));
+    } else if (product === 'priceQuotes' && area === 'monthly') {
+      inputs = areaIds.flatMap((id) => [30, 60].map((nights) => ({ id, ...monthlyStay(nights) })));
+      outcome = (await client.priceQuotes(inputs as Stay[]).all()).outcome;
     } else if (product === 'priceQuotes') {
       let cals = calendars.get(area);
       if (!cals) {

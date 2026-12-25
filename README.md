@@ -49,7 +49,7 @@ const { error, incomplete } = await search.outcome();
 | `search` | queries: an area (bounding box or place) plus filters | a `SearchHit`: the query and a listing card |
 | `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, photos, amenities |
 | `calendars` | listing ids | nightly availability with check-in, check-out and night rules |
-| `priceQuotes` | stays | the total, nights and typed line items (nights, discounts, fees) |
+| `priceQuotes` | stays | the price of the stay, or per month for long stays, with typed line items (nights, discounts, fees) |
 | `reviews` | listing ids | review dates, newest first, and Airbnb's total |
 
 Search is complete: each query splits itself by price and by area until no piece hits Airbnb's result cap. Without stay dates, Airbnb prices each listing for a one-week trip, and price filters apply to that price. A `place` is resolved by Airbnb to a map area, so results can include listings near the place but outside its boundary; pass a `bbox` for an exact area.
@@ -57,6 +57,24 @@ Search is complete: each query splits itself by price and by area until no piece
 Search has no room-type filter: Airbnb's own filter ignores some room types, and search cards do not say which a listing is. Filter on `Listing.roomType` from `listings()` instead.
 
 Listing ids are strings, since newer ids are beyond a JavaScript number's precision.
+
+### Prices
+
+Airbnb prices a stay of 28 nights or more by the month, and does not say what the whole stay costs. So a `Price`, from `priceQuotes` or on a search card, is one of two kinds:
+
+```ts
+if (price.per === 'stay') console.log(price.total.amount, price.nights);
+else console.log(price.perMonth.amount); // the stay's total is not known
+```
+
+Search's `price` filter follows the same rule, so it names its unit: `'month'` for a `stay` of 28 nights or more, `'night'` for a shorter one or a search without dates. The wrong unit fails with `RequestRejected` before any request is sent.
+
+```ts
+client.search([
+  { area, price: { per: 'night', max: 200 } },
+  { area, stay: { checkIn: '2027-06-01', checkOut: '2027-07-01' }, price: { per: 'month', max: 4000 } },
+]);
+```
 
 ### Helpers
 
@@ -97,7 +115,8 @@ One listing failing yields a typed error for that item and the rest continue. Ea
 | `Transient` | a server or network error that persisted through retries |
 | `BudgetExhausted` | not attempted because `maxRequests` or `maxDurationMs` was reached |
 | `Aborted` | the call's `AbortSignal` fired |
-| `RequestRejected`, `ResponseChanged` | Airbnb changed something; upgrading usually fixes it |
+| `RequestRejected` | the query is invalid (the message says how), or Airbnb changed something, which upgrading usually fixes |
+| `ResponseChanged` | Airbnb changed something; upgrading usually fixes it |
 | `Blocked` | Airbnb refused this client, or kept rate-limiting it; ends the whole call |
 | `Unknown` | anything else |
 

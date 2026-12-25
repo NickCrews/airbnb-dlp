@@ -1,9 +1,10 @@
 /**
  * Checks Airbnb's price objects, read straight from the recorded responses,
  * against what the library's Price type relies on: each price has exactly one
- * nights line, and its line items add up to the total Airbnb displays. Airbnb
- * rounds the displayed total up to whole units, so a sum within one unit of it
- * adds up.
+ * base line (an average monthly price when its display style is MONTHLY, a
+ * nights line otherwise), and its line items add up to the amount Airbnb
+ * displays. Airbnb rounds the displayed amount up to whole units, so a sum
+ * within one unit of it adds up.
  *
  * The check reads the raw responses rather than the library's output, so it
  * tests Airbnb's data and not the parser: when a price fails it, the library
@@ -18,6 +19,7 @@ import { type Json, isRecord as isJson, list } from './json.ts';
 const MAX_EXAMPLES = 5;
 
 const NIGHTS = /^\d+\s+nights?\s+x\s/i;
+const MONTH = /^average monthly price$/i;
 
 /** "$1,234.50" is 1234.5 and "-$6.45" is -6.45; null when there is no number. */
 function amount(raw: unknown): number | null {
@@ -65,7 +67,11 @@ export function priceProblem(price: Json): string | null {
     .map((item) => ({ text: typeof item['description'] === 'string' ? item['description'] : '', amount: amount(item['priceString']) }))
     .filter((item): item is { text: string; amount: number } => item.amount !== null);
   const nightsLines = items.filter((i) => NIGHTS.test(i.text)).length;
-  if (nightsLines !== 1) return `${nightsLines} nights lines`;
+  const monthLines = items.filter((i) => MONTH.test(i.text.trim())).length;
+  const monthly = price['displayPriceStyle'] === 'MONTHLY';
+  if (nightsLines !== (monthly ? 0 : 1) || monthLines !== (monthly ? 1 : 0)) {
+    return `${nightsLines} nights lines and ${monthLines} monthly lines on a ${monthly ? 'monthly' : 'stay'} price`;
+  }
   const displayed = displayedTotal(price['primaryLine']);
   if (displayed === null) return null;
   const sum = Math.round(items.reduce((acc, i) => acc + i.amount, 0) * 100) / 100;
@@ -93,7 +99,7 @@ export function checkPricesAddUp(recordings: Recording[]): Finding[] {
   return [
     {
       check: 'prices.addUp',
-      message: `${problems.length} of ${prices} prices do not have exactly one nights line, or their lines do not add up to the displayed total`,
+      message: `${problems.length} of ${prices} prices do not have exactly one nights or monthly line, or their lines do not add up to the displayed amount`,
       detail: problems.slice(0, MAX_EXAMPLES).join(' | '),
     },
   ];

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { inBox, seedBands, splitBand, splitBox, unwrapBox } from '../products/search.ts';
+import { addDays } from '../../dates.ts';
 import { nodeId } from '../airbnb.ts';
 import { fakeTransport, graphqlVariables, ok, testClient } from './helpers.ts';
 import type { Amenity } from '../../amenities.ts';
-import type { TransportRequest } from '../../types.ts';
+import type { SearchQuery, TransportRequest } from '../../types.ts';
+
+const area = { bbox: { south: 1, north: 1.01, west: 1, east: 1.01 } };
+const stayOf = (nights: number) => ({ checkIn: '2027-01-01', checkOut: addDays('2027-01-01', nights) });
 
 describe('geometry', () => {
   it('splits a box crossing the antimeridian into two', () => {
@@ -30,8 +34,13 @@ describe('geometry', () => {
     expect(splitBand(100, 101)).toBeNull();
   });
   it('clips seed bands to the query price range', () => {
-    expect(seedBands({ min: 90, max: 130 })).toEqual([[90, 100], [100, 125], [125, 130]]);
-    expect(seedBands(undefined).at(-1)).toEqual([1000, null]);
+    expect(seedBands({ area, price: { per: 'night', min: 90, max: 130 } })).toEqual([[90, 100], [100, 125], [125, 130]]);
+    expect(seedBands({ area }).at(-1)).toEqual([1000, null]);
+  });
+  it('sizes seed bands for monthly prices when the stay is priced by the month', () => {
+    expect(seedBands({ area, stay: stayOf(28) }).slice(0, 2)).toEqual([[0, 1500], [1500, 2250]]);
+    expect(seedBands({ area, stay: stayOf(28), price: { per: 'month', min: 2000, max: 2500 } })).toEqual([[2000, 2250], [2250, 2500]]);
+    expect(seedBands({ area, stay: stayOf(27) })[0]).toEqual([0, 50]);
   });
 });
 
@@ -119,7 +128,7 @@ describe('search', () => {
         area: { bbox: { south: 1, north: 1.01, west: 1, east: 1.01 } },
         stay: { checkIn: '2027-01-01', checkOut: '2027-01-04' },
         guests: { adults: 2, pets: 1 },
-        nightlyPrice: { min: 100, max: 120 },
+        price: { per: 'night', min: 100, max: 120 },
         minBedrooms: 2,
         minBeds: 3,
         minBathrooms: 1,
@@ -148,6 +157,23 @@ describe('search', () => {
       ib: ['true'],
     });
     expect(search.headers['X-Airbnb-Api-Key']).toBe('test-key');
+  });
+
+  it.each<[string, SearchQuery]>([
+    ['per night for a 28-night stay', { area, stay: stayOf(28), price: { per: 'night', max: 200 } }],
+    ['per month for a 27-night stay', { area, stay: stayOf(27), price: { per: 'month', max: 4000 } }],
+    ['per month without dates', { area, price: { per: 'month', max: 4000 } }],
+  ])('rejects a price filter %s, without a request', async (_, query) => {
+    const t = fakeTransport(fakeSearch([]));
+    const outcome = await testClient(t).search([query]).outcome();
+    expect(outcome.incomplete.map((i) => i.error.category)).toEqual(['RequestRejected']);
+    expect(t.requests).toHaveLength(0);
+  });
+
+  it.each<[number, 'night' | 'month']>([[27, 'night'], [28, 'month']])('accepts a price filter for a %i-night stay per %s', async (nights, per) => {
+    const t = fakeTransport(fakeSearch([]));
+    const outcome = await testClient(t).search([{ area, stay: stayOf(nights), price: { per, min: 100, max: 120 } }]).outcome();
+    expect(outcome.incomplete).toEqual([]);
   });
 
   it('rejects an unknown amenity', async () => {

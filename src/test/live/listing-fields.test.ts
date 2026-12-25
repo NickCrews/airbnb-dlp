@@ -88,7 +88,8 @@ describe('closed sets', () => {
     const usd = (amount: number) => ({ amount, currency: 'USD' });
     const prices = [
       {
-        total: usd(100),
+        per: 'stay' as const,
+        total: usd(95),
         nights: 1,
         items: [
           { rawText: '1 night x $120.00', amount: usd(120), type: 'nights' as const, nights: 1, perNight: usd(120) },

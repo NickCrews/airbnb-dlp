@@ -17,7 +17,7 @@ import { ShapeError } from '../parse-errors.ts';
 import { asArray, asNumber, asRecord, asString, dig, isString } from '../json.ts';
 import { parsePrice } from './price.ts';
 import { _AMENITIES } from '../../amenities.ts';
-import type { BBox, PropertyGroup, SearchHit, SearchListing, SearchQuery } from '../../types.ts';
+import type { BBox, PriceFilter, PropertyGroup, SearchHit, SearchListing, SearchQuery } from '../../types.ts';
 
 /** Airbnb's l2PropertyTypeIds for each property group search filters on. */
 const PROPERTY_GROUP_IDS: Record<PropertyGroup, number> = {
@@ -30,11 +30,16 @@ const PROPERTY_GROUP_IDS: Record<PropertyGroup, number> = {
 /** The number search sends for each amenity. */
 const AMENITY_QUERY_IDS = new Map<string, number>(_AMENITIES.map((a) => [a.id, a._queryId]));
 
+/** Airbnb prices stays this long by the month, on search cards and in its price filter. */
+export const MONTHLY_STAY_NIGHTS = 28;
+
 /** Seed price bands, per night; null is open-ended. Dense bands are split further. */
 export const PRICE_SEEDS: [number, number | null][] = [
   [0, 50], [50, 75], [75, 100], [100, 125], [125, 150], [150, 175], [175, 200],
   [200, 250], [250, 300], [300, 500], [500, 1000], [1000, null],
 ];
+/** Scales the seed bands to monthly prices. Only sizes the pieces, so it need not match Airbnb's month. */
+const SEED_NIGHTS_PER_MONTH = 30;
 /** A band this narrow is split by area instead. */
 export const MIN_PRICE_BAND = 1;
 /** A box with both sides this short is not split further. */
@@ -134,12 +139,22 @@ export function splitBand(min: number, max: number | null, count: number | null 
   return bands;
 }
 
-/** The seed bands clipped to the query's own price range. */
-export function seedBands(range: SearchQuery['nightlyPrice']): [number, number | null][] {
-  const lo = range?.min ?? 0;
-  const hi = range?.max ?? null;
+const stayNights = (stay: NonNullable<SearchQuery['stay']>): number => dayNumber(stay.checkOut) - dayNumber(stay.checkIn);
+
+/** The unit Airbnb reads the query's price filter in. */
+export function priceUnit(query: SearchQuery): PriceFilter['per'] {
+  return query.stay && stayNights(query.stay) >= MONTHLY_STAY_NIGHTS ? 'month' : 'night';
+}
+
+/** The seed bands, in the query's price unit, clipped to its own price range. */
+export function seedBands(query: SearchQuery): [number, number | null][] {
+  const lo = query.price?.min ?? 0;
+  const hi = query.price?.max ?? null;
+  const scale = priceUnit(query) === 'month' ? SEED_NIGHTS_PER_MONTH : 1;
   const bands: [number, number | null][] = [];
-  for (const [min, max] of PRICE_SEEDS) {
+  for (const [seedMin, seedMax] of PRICE_SEEDS) {
+    const min = seedMin * scale;
+    const max = seedMax === null ? null : seedMax * scale;
     const a = Math.max(min, lo);
     const b = max === null ? hi : hi === null ? max : Math.min(max, hi);
     if (b !== null && b <= a) continue;
@@ -178,13 +193,12 @@ export function rawParams(query: SearchQuery, cell: Cell | null): RawParam[] {
     if (cell.max !== null) params.push(['price_max', [String(cell.max)]]);
   } else if ('place' in query.area) {
     params.push(['query', [query.area.place]]);
-    if (query.nightlyPrice?.min !== undefined) params.push(['price_min', [String(query.nightlyPrice.min)]]);
-    if (query.nightlyPrice?.max !== undefined) params.push(['price_max', [String(query.nightlyPrice.max)]]);
+    if (query.price?.min !== undefined) params.push(['price_min', [String(query.price.min)]]);
+    if (query.price?.max !== undefined) params.push(['price_max', [String(query.price.max)]]);
   }
   if (query.stay) {
-    const nights = dayNumber(query.stay.checkOut) - dayNumber(query.stay.checkIn);
     params.push(['checkin', [query.stay.checkIn]], ['checkout', [query.stay.checkOut]]);
-    params.push(['priceFilterNumNights', [String(nights)]]);
+    params.push(['priceFilterNumNights', [String(stayNights(query.stay))]]);
   } else {
     // Without dates Airbnb prices a stay it picks, and the price filter follows that
     // stay. Left to itself it picks 1, 2 or 5 nights per request, so price bands
@@ -344,6 +358,11 @@ export async function runSearch(
 
   let boxes: BBox[];
   try {
+    const unit = priceUnit(query);
+    if (query.price && query.price.per !== unit) {
+      const stays = unit === 'month' ? `a stay of ${MONTHLY_STAY_NIGHTS} nights or more` : `a stay under ${MONTHLY_STAY_NIGHTS} nights, or a search without dates,`;
+      throw new AirbnbError('RequestRejected', `Airbnb filters ${stays} by its price per ${unit}: use price.per '${unit}', not '${query.price.per}'`);
+    }
     if ('bbox' in query.area) {
       boxes = unwrapBox(query.area.bbox);
     } else {
@@ -360,7 +379,7 @@ export async function runSearch(
   }
 
   const queue: Cell[] = [];
-  for (const box of boxes) for (const [min, max] of seedBands(query.nightlyPrice)) queue.push({ box, min, max });
+  for (const box of boxes) for (const [min, max] of seedBands(query)) queue.push({ box, min, max });
 
   let running = 0;
   await new Promise<void>((resolve) => {

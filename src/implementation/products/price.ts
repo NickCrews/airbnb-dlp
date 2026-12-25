@@ -1,12 +1,13 @@
 /**
  * Airbnb's StructuredDisplayPrice, which search cards and price quotes share:
- * a primary line with the displayed (rounded) total and a breakdown of line items.
+ * a primary line with the displayed (rounded) amount and a breakdown of line items.
+ * The amounts are for the whole stay, or per month when displayPriceStyle is MONTHLY.
  */
 import { asArray, asRecord, asString, parseAmount } from '../json.ts';
 import type { DiscountType, FeeType, LineItem, Money, Price } from '../../types.ts';
 
 /**
- * The displayed total from a price line. A DiscountedDisplayPriceLine has
+ * The displayed amount from a price line. A DiscountedDisplayPriceLine has
  * discountedPrice, a QualifiedDisplayPriceLine has price, and an
  * OrderedDisplayPriceLine carries them on its orderedComponents.
  */
@@ -29,6 +30,8 @@ const DISCOUNT_TYPES: Record<string, DiscountType> = {
   'early booking discount': 'early-booking',
   'early bird discount': 'early-booking',
   'special offer': 'special-offer',
+  'monthly stay discount': 'monthly',
+  'airbnb monthly stay savings': 'airbnb-monthly',
 };
 
 /** Airbnb's wording for each fee, as rawText shows it. */
@@ -38,6 +41,7 @@ const FEE_TYPES: Record<string, FeeType> = {
 };
 
 const NIGHTS = /^(\d+)\s+nights?\s+x\s+(.+)$/i;
+const MONTH = /^average monthly price$/i;
 
 /**
  * One breakdown item, or null for a summary line ("Price after discount") or
@@ -58,6 +62,7 @@ export function parseLineItem(raw: unknown, currency: string): LineItem | null {
     // listing over the past 60 nights, shown for comparison. It is not part of this price.
     if (perNight !== null) return { rawText, amount: money(amount), type: 'nights', nights: Number(nights[1]), perNight: money(perNight) };
   }
+  if (MONTH.test(rawText)) return { rawText, amount: money(amount), type: 'month' };
   const key = rawText.toLowerCase();
   // Airbnb marks discounts with their own item type, and their amounts are negative.
   if (amount < 0 || it['__typename'] === 'DiscountedExplanationLineItem') {
@@ -68,9 +73,10 @@ export function parseLineItem(raw: unknown, currency: string): LineItem | null {
 }
 
 /**
- * The price, or null when it cannot be read: it does not have exactly one
- * nights item, or its items do not add up to the total Airbnb displays.
- * Airbnb rounds the displayed total up to whole units, so a sum within one
+ * The price, or null when it cannot be read: it does not have exactly one base
+ * item (a month item when Airbnb marks the price as monthly, a nights item
+ * otherwise), or its items do not add up to the amount Airbnb displays.
+ * Airbnb rounds the displayed amount up to whole units, so a sum within one
  * unit of it adds up.
  */
 export function parsePrice(raw: unknown, currency: string): Price | null {
@@ -82,10 +88,13 @@ export function parsePrice(raw: unknown, currency: string): Price | null {
       if (parsed) items.push(parsed);
     }
   }
-  const nightsItems = items.filter((i): i is Extract<LineItem, { type: 'nights' }> => i.type === 'nights');
-  if (nightsItems.length !== 1) return null;
+  const baseItems = items.filter((i) => i.type === 'nights' || i.type === 'month');
+  const base = baseItems[0];
+  const monthly = sdp['displayPriceStyle'] === 'MONTHLY';
+  if (!base || baseItems.length !== 1 || (base.type === 'month') !== monthly) return null;
   const sum = Math.round(items.reduce((acc, i) => acc + i.amount.amount, 0) * 100) / 100;
   const displayed = lineTotal(asRecord(sdp['primaryLine']));
   if (displayed !== null && Math.abs(sum - displayed) >= 1) return null;
-  return { total: { amount: sum, currency }, nights: nightsItems[0]!.nights, items };
+  const amount: Money = { amount: sum, currency };
+  return base.type === 'month' ? { per: 'month', perMonth: amount, items } : { per: 'stay', total: amount, nights: base.nights, items };
 }
