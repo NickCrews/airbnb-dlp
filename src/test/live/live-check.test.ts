@@ -304,8 +304,10 @@ describe('monthly prices', () => {
   });
 });
 
+let reviews: Result<string, Reviews>[] = [];
+const eachReview = () => ok(reviews).flatMap((r) => r.reviews);
+
 describe('reviews', () => {
-  let reviews: Result<string, Reviews>[] = [];
 
   it('fetches up to 24 reviews of two listings from each area, in at most 8 requests', async () => {
     const fetched = await call('reviews', () => client.reviews(twoPerArea(), { limit: 24, maxRequests: 8 }));
@@ -322,6 +324,21 @@ describe('reviews', () => {
     const tomorrow = Date.now() + 86_400_000;
     const bad = ok(reviews).filter((r) => r.reviews.some((v) => Date.parse(v.createdAt) > tomorrow));
     expect(bad.map((r) => r.id), 'listings with reviews dated in the future').toEqual([]);
+  });
+
+  it.for([
+    ['rating', 0.9],
+    ['text', 0.9],
+    ['language', 0.9],
+    ['highlight', 0.75],
+  ] as const)('gives the %s of at least %d of them', ([field, floor], { skip }) => {
+    if (eachReview().length === 0) skip('nothing fetched');
+    expect(share(eachReview(), (r) => r[field] !== null), `share of reviews with a ${field}`).toBeGreaterThanOrEqual(floor);
+  });
+
+  it('rates every review from 1 to 5 stars', () => {
+    const bad = eachReview().filter((r) => r.rating !== null && (r.rating < 1 || r.rating > 5));
+    expect(bad.map((r) => r.id), 'reviews with a rating outside 1 to 5').toEqual([]);
   });
 });
 
@@ -389,13 +406,13 @@ describe('closed sets', () => {
    * changes the public contract and waits for the maintainer, and the run
    * should not stay red meanwhile.
    */
-  it('files each listing field or price line item value we haven’t accounted for as a notice', () => {
+  it('files each listing field, price line item or review highlight value we haven’t accounted for as a notice', () => {
     const prices = [
       ...cardPrices([...[...hitsByArea.values()].flat(), ...monthlyHits]),
       ...ok(quotes),
       ...ok(monthlyQuotes),
     ];
-    for (const notice of closedSetNotices(listings(), prices)) writeNotice(notice);
+    for (const notice of closedSetNotices(listings(), prices, eachReview())) writeNotice(notice);
   });
 });
 

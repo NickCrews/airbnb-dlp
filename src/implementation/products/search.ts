@@ -249,22 +249,11 @@ export function searchVariables(query: SearchQuery, cell: Cell | null): Record<s
 
 // ---------------------------------------------------------------- response
 
-/** "4.96 (50)" is { rating: 4.96, reviewCount: 50 }; a bare "4.96" has no count. */
-export function parseRating(raw: unknown): { rating: number | null; reviewCount: number | null } {
-  if (typeof raw !== 'string') return { rating: null, reviewCount: null };
-  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(?:\((\d[\d,]*)\))?\s*$/.exec(raw);
-  if (!m) return { rating: null, reviewCount: null };
-  return {
-    rating: Number(m[1]!.replace(',', '.')),
-    reviewCount: m[2] ? Number(m[2].replaceAll(',', '')) : null,
-  };
-}
-
-/** "4.89 out of 5 average rating,  294 reviews" is 294. */
-export function parseReviewCountLabel(raw: unknown): number | null {
+/** The rating in "4.96" or "4.96 (50)"; null for text such as "New". The count in brackets is on few cards, so it is not returned. */
+export function parseRating(raw: unknown): number | null {
   if (typeof raw !== 'string') return null;
-  const m = /(\d[\d,]*)\s+reviews?\b/i.exec(raw);
-  return m ? Number(m[1]!.replaceAll(',', '')) : null;
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(?:\(\d[\d,]*\))?\s*$/.exec(raw);
+  return m ? Number(m[1]!.replace(',', '.')) : null;
 }
 
 export function parseSearchListing(result: unknown, currency: string): SearchListing | null {
@@ -274,15 +263,12 @@ export function parseSearchListing(result: unknown, currency: string): SearchLis
   if (!id) return null;
   const lat = asNumber(dig(r, 'demandStayListing.location.coordinate.latitude'));
   const lng = asNumber(dig(r, 'demandStayListing.location.coordinate.longitude'));
-  const { rating, reviewCount: shownCount } = parseRating(r['avgRatingLocalized']);
-  const reviewCount = shownCount ?? parseReviewCountLabel(r['avgRatingA11yLabel']);
   const price = parsePrice(r['structuredDisplayPrice'], currency);
   return {
     id,
     name: asString(dig(r, 'demandStayListing.description.name.localizedStringWithTranslationPreference')),
     location: lat !== null && lng !== null ? { lat, lng } : null,
-    rating,
-    reviewCount,
+    rating: parseRating(r['avgRatingLocalized']),
     badges: asArray(r['badges'])
       .map((b) => asString(dig(b, 'loggingContext.badgeType')))
       .filter(isString),

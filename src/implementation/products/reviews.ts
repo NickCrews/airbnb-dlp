@@ -1,8 +1,8 @@
 import { graphql, nodeId } from '../airbnb.ts';
 import type { Call } from '../call.ts';
 import { ShapeError } from '../parse-errors.ts';
-import { asArray, asNumber, asRecord, dig } from '../json.ts';
-import type { ListingId, Review, Reviews } from '../../types.ts';
+import { asArray, asNumber, asRecord, asString, dig } from '../json.ts';
+import type { Highlight, ListingId, Review, Reviews, StayLength, TripType } from '../../types.ts';
 
 export const REVIEWS_PAGE_SIZE = 24;
 
@@ -34,11 +34,47 @@ export function parseReviewsPage(json: unknown): { total: number | null; reviews
   if (!Array.isArray(list)) throw new ShapeError('reviews response has no reviews list');
   const reviews: Review[] = [];
   for (const raw of asArray(list)) {
-    const createdAt = asRecord(raw)['createdAt'];
+    const r = asRecord(raw);
+    const id = asString(r['id']);
+    if (id === null) throw new ShapeError('review has no id');
+    const createdAt = r['createdAt'];
     if (typeof createdAt !== 'string') throw new ShapeError('review has no createdAt');
-    reviews.push({ createdAt: normaliseTimestamp(createdAt) });
+    reviews.push({
+      id,
+      createdAt: normaliseTimestamp(createdAt),
+      rating: asNumber(r['rating']),
+      // Airbnb's translations are in localizedReview; comments is what the guest wrote.
+      text: asString(r['comments']),
+      language: asString(r['language']),
+      response: asString(r['response']),
+      highlight: parseHighlight(r['highlightType'], r['reviewHighlight']),
+    });
   }
   return { total: asNumber(dig(root, 'metadata.reviewsCount')), reviews };
+}
+
+/** Keyed by Airbnb's wording in lower case, which is English because every request asks for it. */
+const STAY_LENGTHS: Record<string, StayLength> = {
+  'stayed one night': 'one-night',
+  'stayed a few nights': 'few-nights',
+  'stayed about a week': 'about-a-week',
+  'stayed over a week': 'over-a-week',
+};
+
+const TRIP_TYPES: Record<string, TripType> = {
+  'stayed with kids': 'kids',
+  'stayed with a pet': 'pet',
+  'group trip': 'group',
+};
+
+/** Null without text: Airbnb sends a highlightType even for a review it shows no label on. */
+export function parseHighlight(type: unknown, text: unknown): Highlight | null {
+  const rawText = asString(text);
+  if (rawText === null) return null;
+  const key = rawText.trim().toLowerCase();
+  if (type === 'LENGTH_OF_STAY') return { rawText, type: 'length', length: STAY_LENGTHS[key] ?? null };
+  if (type === 'TYPE_OF_TRIP') return { rawText, type: 'trip', trip: TRIP_TYPES[key] ?? null };
+  return { rawText, type: 'other' };
 }
 
 /** Airbnb sends "2024-05-01T17:03:11Z"; any parseable timestamp is returned in that form. */

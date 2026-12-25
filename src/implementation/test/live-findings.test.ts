@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { parsePrice } from '../products/price.ts';
-import { parseReviewCountLabel } from '../products/search.ts';
 import { fakeTransport, ok, testClient } from './helpers.ts';
 
 describe('price totals', () => {
@@ -22,13 +21,6 @@ describe('price totals', () => {
       { description: 'Cleaning fee', priceString: '$80.00' },
     ]);
     expect(parsePrice(p, 'USD')).toBeNull();
-  });
-});
-
-describe('search cards', () => {
-  it('reads a review count from the accessibility label', () => {
-    expect(parseReviewCountLabel('4.89 out of 5 average rating,  294 reviews')).toBe(294);
-    expect(parseReviewCountLabel('4.74 out of 5 average rating')).toBeNull();
   });
 });
 
