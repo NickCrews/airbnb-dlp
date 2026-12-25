@@ -92,7 +92,9 @@ const PRICE_CLOSED_SETS: Record<string, (i: LineItem) => string | null> = {
 
 /** For each field, a review highlight's text when the library could not name it. */
 const REVIEW_CLOSED_SETS: Record<string, (r: Review) => string | null> = {
-  highlight: ({ highlight: h }) => (h?.type === 'other' ? h.rawText : null),
+  stayLength: ({ highlight: h }) => (h?.type === 'length' && h.length === null ? h.rawText : null),
+  tripType: ({ highlight: h }) => (h?.type === 'trip' && h.trip === null ? h.rawText : null),
+  highlightType: ({ highlight: h }) => (h?.type === 'other' ? h.rawText : null),
 };
 
 /**

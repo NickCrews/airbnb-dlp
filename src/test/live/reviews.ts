@@ -1,26 +1,21 @@
 /**
- * Checks on review data whose loss would otherwise look like ordinary nulls:
- * a listing's total, a listing's reviews, and the hosts' replies.
+ * Checks on review data whose loss parses without an error: a listing's
+ * reviews, which would look like a listing with none, and the hosts' replies,
+ * which would look like reviews without one.
  */
 import type { Recording } from '../../testing/index.ts';
 import type { Reviews } from '../../types.ts';
 import type { Finding } from './finding.ts';
 import { type Json, isRecord, list, objects } from './json.ts';
 
-/** The lowest share of listings that must have a total: one of the live check's eight may lack it. */
-const MIN_WITH_TOTAL = 0.875;
-
-/** Whether the listings have reviews and totals, and the two agree. Expects at least one listing. */
+/** Whether the listings have reviews, as many as their totals allow. Expects at least one listing. */
 export function checkReviewCounts(listings: Reviews[]): Finding[] {
   const failures: Finding[] = [];
   const fail = (check: string, message: string) => failures.push({ check, message });
 
   if (listings.every((l) => l.reviews.length === 0)) fail('reviews.found', `none of ${listings.length} listings returned a review`);
 
-  const withTotal = listings.filter((l) => l.total !== null).length;
-  if (withTotal / listings.length < MIN_WITH_TOTAL) fail('reviews.total', `${withTotal} of ${listings.length} listings have a total`);
-
-  const disagree = listings.filter((l) => l.total !== null && (l.total < l.reviews.length || (l.total > 0 && l.reviews.length === 0)));
+  const disagree = listings.filter((l) => l.total < l.reviews.length || (l.total > 0 && l.reviews.length === 0));
   if (disagree.length > 0) {
     fail('reviews.totalAgrees', `${disagree.length} of ${listings.length} listings have fewer reviews in their total than were returned, or a total but no reviews`);
   }

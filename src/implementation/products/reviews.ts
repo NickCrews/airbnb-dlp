@@ -27,7 +27,7 @@ export function reviewsVariables(id: ListingId, offset: number, limit: number): 
   };
 }
 
-export function parseReviewsPage(json: unknown): { total: number | null; reviews: Review[] } {
+export function parseReviewsPage(json: unknown): { total: number; reviews: Review[] } {
   const root = dig(json, 'data.presentation.stayProductDetailPage.reviews');
   if (typeof root !== 'object' || root === null) throw new ShapeError('reviews response has no reviews object');
   const list = asRecord(root)['reviews'];
@@ -35,22 +35,26 @@ export function parseReviewsPage(json: unknown): { total: number | null; reviews
   const reviews: Review[] = [];
   for (const raw of asArray(list)) {
     const r = asRecord(raw);
-    const id = asString(r['id']);
-    if (id === null) throw new ShapeError('review has no id');
-    const createdAt = r['createdAt'];
-    if (typeof createdAt !== 'string') throw new ShapeError('review has no createdAt');
     reviews.push({
-      id,
-      createdAt: normaliseTimestamp(createdAt),
+      id: requiredString(r, 'id'),
+      createdAt: normaliseTimestamp(requiredString(r, 'createdAt')),
       rating: asNumber(r['rating']),
       // Airbnb's translations are in localizedReview; comments is what the guest wrote.
-      text: asString(r['comments']),
-      language: asString(r['language']),
+      text: requiredString(r, 'comments'),
+      language: requiredString(r, 'language'),
       response: asString(r['response']),
-      highlight: parseHighlight(r['reviewHighlight']),
+      highlight: parseHighlight(r['highlightType'], r['reviewHighlight']),
     });
   }
-  return { total: asNumber(dig(root, 'metadata.reviewsCount')), reviews };
+  const total = asNumber(dig(root, 'metadata.reviewsCount'));
+  if (total === null) throw new ShapeError('reviews response has no reviewsCount');
+  return { total, reviews };
+}
+
+function requiredString(review: Record<string, unknown>, key: string): string {
+  const value = review[key];
+  if (typeof value !== 'string') throw new ShapeError(`review has no ${key}`);
+  return value;
 }
 
 /** Keyed by Airbnb's wording in lower case, which is English because every request asks for it. */
@@ -67,15 +71,13 @@ const TRIP_TYPES = new Map<string, TripType>([
   ['group trip', 'group'],
 ]);
 
-/** Goes by the text alone, since Airbnb sends a highlightType even for a review it shows no label on. */
-export function parseHighlight(text: unknown): Highlight | null {
+/** Null without text: Airbnb sends a highlightType even for a review it shows no label on. */
+export function parseHighlight(type: unknown, text: unknown): Highlight | null {
   const rawText = asString(text);
   if (rawText === null) return null;
   const key = rawText.trim().toLowerCase();
-  const length = STAY_LENGTHS.get(key);
-  if (length) return { rawText, type: 'length', length };
-  const trip = TRIP_TYPES.get(key);
-  if (trip) return { rawText, type: 'trip', trip };
+  if (type === 'LENGTH_OF_STAY') return { rawText, type: 'length', length: STAY_LENGTHS.get(key) ?? null };
+  if (type === 'TYPE_OF_TRIP') return { rawText, type: 'trip', trip: TRIP_TYPES.get(key) ?? null };
   return { rawText, type: 'other' };
 }
 
@@ -89,9 +91,10 @@ function normaliseTimestamp(raw: string): string {
 export async function fetchReviews(call: Call, id: ListingId, limit: number | 'all'): Promise<Reviews> {
   const want = limit === 'all' ? Infinity : limit;
   const reviews: Review[] = [];
-  let total: number | null = null;
-  while (reviews.length < want) {
-    const size = Math.min(REVIEWS_PAGE_SIZE, want - reviews.length);
+  let total: number;
+  do {
+    // At least 1, so that a limit of 0 still reads the total.
+    const size = Math.min(REVIEWS_PAGE_SIZE, Math.max(1, want - reviews.length));
     const { json, result } = await graphql(call, 'StaysPdpReviewsQuery', reviewsVariables(id, reviews.length, size));
     let page: ReturnType<typeof parseReviewsPage>;
     try {
@@ -99,10 +102,9 @@ export async function fetchReviews(call: Call, id: ListingId, limit: number | 'a
     } catch (cause) {
       throw call.parseError(cause, result.exchange);
     }
-    total = page.total ?? total;
+    total = page.total;
     reviews.push(...page.reviews);
     if (page.reviews.length < size) break;
-    if (total !== null && reviews.length >= total) break;
-  }
-  return { id, total, reviews };
+  } while (reviews.length < Math.min(want, total));
+  return { id, total, reviews: reviews.slice(0, want) };
 }

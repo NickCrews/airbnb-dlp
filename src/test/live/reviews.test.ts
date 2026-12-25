@@ -4,7 +4,7 @@ import { loadFixtures } from '../load-fixtures.ts';
 import { checkRepliesSent, checkReviewCounts } from './reviews.ts';
 
 const review: Review = { id: '1', createdAt: '2026-10-30T00:00:00Z', rating: 5, text: 'Great', language: 'en', response: null, highlight: null };
-const listing = (total: number | null, returned: number): Reviews => ({ id: '42', total, reviews: Array.from({ length: returned }, () => review) });
+const listing = (total: number, returned: number): Reviews => ({ id: '42', total, reviews: Array.from({ length: returned }, () => review) });
 const checks = (listings: Reviews[]) => checkReviewCounts(listings).map((f) => f.check);
 
 describe('live check: review counts', () => {
@@ -13,11 +13,6 @@ describe('live check: review counts', () => {
   });
   it('fails when no listing returns a review', () => {
     expect(checks([listing(0, 0), listing(0, 0)])).toEqual(['reviews.found']);
-  });
-  it('fails when totals are missing, allowing one in eight', () => {
-    const seven = Array.from({ length: 7 }, () => listing(30, 24));
-    expect(checks([...seven, listing(null, 24)])).toEqual([]);
-    expect(checks([...seven.slice(1), listing(null, 24), listing(null, 24)])).toEqual(['reviews.total']);
   });
   it('fails when a total disagrees with the reviews returned', () => {
     expect(checks([listing(30, 24), listing(5, 24)])).toEqual(['reviews.totalAgrees']);

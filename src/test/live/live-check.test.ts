@@ -340,8 +340,6 @@ describe('reviews', () => {
 
   it.for([
     ['rating', 0.9],
-    ['text', 0.9],
-    ['language', 0.9],
     ['highlight', 0.75],
   ] as const)('gives the %s of at least %d of them', ([field, floor], { skip }) => {
     if (eachReview().length === 0) skip('nothing fetched');

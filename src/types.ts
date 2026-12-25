@@ -434,7 +434,7 @@ export type FeeType = 'resort' | 'management';
 export interface Reviews {
   id: ListingId;
   /** Airbnb's count of all the listing's reviews, which `limit` does not change. */
-  total: number | null;
+  total: number;
   /** Newest first. */
   reviews: Review[];
 }
@@ -443,12 +443,12 @@ export interface Review {
   id: string;
   /** ISO 8601 UTC timestamp. */
   createdAt: string;
-  /** Stars, 1 to 5. */
+  /** Stars, 1 to 5. Null for a few old reviews that have none. */
   rating: number | null;
   /** In the language the guest wrote it in. Line breaks are <br/> tags. */
-  text: string | null;
+  text: string;
   /** The language code of `text`, e.g. "en". */
-  language: string | null;
+  language: string;
   /** The host's public reply; null when there is none. */
   response: string | null;
   /** Airbnb's label for the stay; null when it sends none. */
@@ -466,15 +466,17 @@ export type Highlight = {
   | {
       /** rawText: "Stayed one night" */
       type: 'length';
-      length: StayLength;
+      /** Null when Airbnb uses wording the library does not know. */
+      length: StayLength | null;
     }
   | {
       /** rawText: "Stayed with kids" */
       type: 'trip';
-      trip: TripType;
+      /** Null when Airbnb uses wording the library does not know. */
+      trip: TripType | null;
     }
   | {
-      /** Wording the library does not know. It may still describe a length or a kind of trip. */
+      /** Neither a length nor a kind of trip: a highlight type the library does not know. */
       type: 'other';
     }
 );
