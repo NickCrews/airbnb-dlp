@@ -334,8 +334,8 @@ export interface ListingAmenity {
 
 /** The primary host's card on the listing page. */
 export interface Host {
-  /** Account id: airbnb.com/users/show/<id>. Not a HostId: to match hosts across listings, co-hosts included, use Listing.hosts. */
-  id: string;
+  /** The same id as the primary host's in Listing.hosts. */
+  id: HostId;
   /** A first name or a business name. */
   name: string | null;
   about: string | null;

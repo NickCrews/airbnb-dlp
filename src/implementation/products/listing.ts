@@ -149,8 +149,8 @@ function htmlToText(html: string): string {
 
 const TIME_AS_HOST_KEY = /^time_?as_?host$/i;
 
-/** The primary host's account id: the response's one DemandUser id. */
-function hostId(docs: unknown[]): string | null {
+/** The primary host's account id: the response's one DemandUser id. Only the host card is matched on it. */
+function accountId(docs: unknown[]): string | null {
   const ids = new Set<string>();
   for (const obj of objects(docs)) {
     for (const value of Object.values(obj)) {
@@ -165,20 +165,18 @@ function hostId(docs: unknown[]): string | null {
  * The host card: the one object with a timeAsHost key, beside the bio. A card
  * naming another account than the page's host is ignored.
  */
-function host(docs: unknown[]): Host | null {
-  const id = hostId(docs);
-  if (!id) return null;
-  for (const obj of objects(docs)) {
+function hostCard(docs: unknown[]): Omit<Host, 'id'> {
+  const account = accountId(docs);
+  for (const obj of account ? objects(docs) : []) {
     for (const card of Object.values(obj)) {
       if (!isRecord(card) || !Object.keys(card).some((k) => TIME_AS_HOST_KEY.test(k))) continue;
       const cardId = decodeNodeId(firstKey(card, /^user_?id$/i, isString), 'DemandUser');
-      if (cardId !== id) continue;
+      if (cardId !== account) continue;
       const time = asRecord(firstKey(card, TIME_AS_HOST_KEY, isRecord));
       const years = asNumber(time['years']);
       const months = asNumber(time['months']);
       const about = obj['about'];
       return {
-        id,
         name: asString(card['name']),
         about: isRecord(about)
           ? (asString(about['source']) ?? asString(about['localizedString']) ?? asString(about['localizedStringWithTranslationPreference']))
@@ -187,29 +185,32 @@ function host(docs: unknown[]): Host | null {
       };
     }
   }
-  return { id, name: null, about: null, timeAsHost: null };
+  return { name: null, about: null, timeAsHost: null };
 }
 
 /**
- * The primary host, then the co-hosts, by their ContextualUser ids. One object
- * holds both, under keys like contextualPrimaryHost and cohosts. Null without
- * either key, so a renamed co-host list does not pass for a listing without
- * co-hosts. The primary host has no name there, so it comes
- * from the host card.
+ * The primary host and everyone who hosts the listing, by their ContextualUser
+ * ids. One object holds both, under keys like contextualPrimaryHost and
+ * cohosts. Without a co-host list, hosts is null, so a renamed key does not
+ * pass for a listing without co-hosts. The primary host has no name there, so
+ * it comes from the host card.
  */
-function hosts(docs: unknown[], card: Host | null): ListingHost[] | null {
+function hostFields(docs: unknown[]): Pick<Listing, 'host' | 'hosts'> {
+  let host: Host | null = null;
   for (const obj of objects(docs)) {
-    const primaryId = decodeNodeId(firstKey(obj, /^contextual_?primary_?host$/i, isRecord)?.['id'], 'ContextualUser');
+    const id = decodeNodeId(firstKey(obj, /^contextual_?primary_?host$/i, isRecord)?.['id'], 'ContextualUser');
+    if (!id) continue;
+    host ??= { id, ...hostCard(docs) };
     const cohosts = firstKey(obj, /^co_?hosts$/i, Array.isArray);
-    if (!primaryId || !cohosts) continue;
-    const found: ListingHost[] = [{ id: primaryId, role: 'primary', name: card?.name ?? null }];
+    if (id !== host.id || !cohosts) continue;
+    const hosts: ListingHost[] = [{ id, role: 'primary', name: host.name }];
     for (const user of cohosts.map(asRecord)) {
-      const id = decodeNodeId(user['id'], 'ContextualUser');
-      if (id && !found.some((h) => h.id === id)) found.push({ id, role: 'cohost', name: asString(user['displayFirstName']) });
+      const cohostId = decodeNodeId(user['id'], 'ContextualUser');
+      if (cohostId && !hosts.some((h) => h.id === cohostId)) hosts.push({ id: cohostId, role: 'cohost', name: asString(user['displayFirstName']) });
     }
-    return found;
+    return { host, hosts };
   }
-  return null;
+  return { host, hosts: null };
 }
 
 /** The longest media tour, in the host's order. Hero media is reordered for the header collage. */
@@ -311,7 +312,6 @@ export function parseListing(id: ListingId, response: unknown): Listing {
   const bedLine = lines.find((t) => /^\s*\d+\s+beds?\s*$/i.test(t));
   const lineBeds = bedLine ? Number(/\d+/.exec(bedLine)![0]) : null;
   const beds = bedCount ?? lineBeds;
-  const card = host(json);
 
   return {
     id,
@@ -326,8 +326,7 @@ export function parseListing(id: ListingId, response: unknown): Listing {
     bedrooms,
     bathrooms,
     registration: registration(json),
-    host: card,
-    hosts: hosts(json, card),
+    ...hostFields(json),
     photoUrls: photos(json),
     amenities: amenities(id, json),
   };

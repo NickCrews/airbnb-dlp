@@ -58,7 +58,7 @@ Search has no room-type filter: Airbnb's own filter ignores some room types, and
 
 Listing ids are strings, since newer ids are beyond a JavaScript number's precision.
 
-`Listing.hosts` lists the primary host and every co-host, with ids that can be matched across listings. `Listing.host.id` is a different id, the primary host's account id.
+`Listing.hosts` lists the primary host and every co-host. A host's id is the same on every listing they host or co-host, and their profile is at `airbnb.com/users/profile/<id>`.
 
 ### Prices
 
