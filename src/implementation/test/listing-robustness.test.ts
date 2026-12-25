@@ -177,6 +177,19 @@ describe('listing parser', () => {
     expect(() => altered((node) => void (node['cohosts'] = [{ displayFirstName: 'Ana' }]))).toThrow(ShapeError);
   });
 
+  it('reads the real capacity of a home shown as 16+ guests, and rejects any other disagreement', () => {
+    /** The recorded listing with one capacity on its node and another everywhere else. */
+    const withCapacities = (real: number, displayed: number) => {
+      const response = JSON.parse(body.replace(/"personCapacity":\d+/g, `"personCapacity":${displayed}`));
+      response.data.node.personCapacity = real;
+      return () => parseListing(id, response).guestCapacity;
+    };
+    expect(withCapacities(22, 16)()).toBe(22);
+    expect(withCapacities(16, 16)()).toBe(16);
+    expect(withCapacities(4, 16)).toThrow(ShapeError);
+    expect(withCapacities(22, 4)).toThrow(ShapeError);
+  });
+
   it('rejects a response without a guest capacity or a coordinate', () => {
     expect(() => parse(body.replaceAll('"personCapacity"', '"maxGuests"'))).toThrow(ShapeError);
     expect(() => parse(body.replaceAll('"isExactLocation"', '"locationPrecision"'))).toThrow(ShapeError);

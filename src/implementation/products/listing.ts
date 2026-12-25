@@ -282,6 +282,17 @@ function pickLine<T extends { count: number | null }>(lines: string[], match: Re
   return candidates.find((c) => c.count !== null) ?? candidates[0] ?? null;
 }
 
+/** The most guests Airbnb's page names; above it the page says "16+ guests". */
+const DISPLAYED_CAPACITY_MAX = 16;
+
+/** The guest capacity. For a larger home the response has both its real capacity and the 16 the page displays. */
+function capacity(docs: unknown[]): number | null {
+  const values = distinct(docs, 'personCapacity', isNumber);
+  if (values.length === 1) return values[0]!;
+  const real = values.filter((n) => n !== DISPLAYED_CAPACITY_MAX);
+  return real.length === 1 && real[0]! > DISPLAYED_CAPACITY_MAX ? real[0]! : null;
+}
+
 /** A listing from a StaysPdpSections response. */
 export function parseListing(id: ListingId, response: unknown): Listing {
   const json = [response];
@@ -294,7 +305,7 @@ export function parseListing(id: ListingId, response: unknown): Listing {
   const roomTypes = distinct(json, 'roomType', isString);
   const roomTypeText = roomTypes.length === 1 ? roomTypes[0]! : (roomTypes.find((t) => t in ROOM_TYPE_TEXT) ?? null);
   const propertyTypeText = only(json, 'propertyType', (v): v is string => typeof v === 'string' && /^[A-Z][A-Z_]*$/.test(v));
-  const guestCapacity = only(json, 'personCapacity', isNumber);
+  const guestCapacity = capacity(json);
   const bedCount = only(json, 'bedCount', isNumber);
 
   if (lat === null && roomTypeText === null && guestCapacity === null) {

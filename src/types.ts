@@ -289,6 +289,7 @@ export interface Listing {
   propertyType: PropertyType | null;
   /** Airbnb's propertyType value as sent, e.g. "TINY_HOUSE"; null when Airbnb sends none. */
   propertyTypeText: string | null;
+  /** The real capacity, also for homes the page shows as "16+ guests". */
   guestCapacity: number;
   /** Airbnb's bed count, as it reports it: a bunk bed counts as 2, and 0 can mean the host entered none. */
   beds: number | null;
