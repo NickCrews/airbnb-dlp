@@ -192,12 +192,12 @@ function host(docs: unknown[]): Host | null {
 
 /**
  * The primary host, then the co-hosts, by their ContextualUser ids. One object
- * holds both, under keys like contextualPrimaryHost and cohosts; without either
- * key the hosts are unread, so a renamed co-host list does not pass for a
- * listing without co-hosts. The primary host has no name there, so it comes
+ * holds both, under keys like contextualPrimaryHost and cohosts. Null without
+ * either key, so a renamed co-host list does not pass for a listing without
+ * co-hosts. The primary host has no name there, so it comes
  * from the host card.
  */
-function hosts(docs: unknown[], card: Host | null): ListingHost[] {
+function hosts(docs: unknown[], card: Host | null): ListingHost[] | null {
   for (const obj of objects(docs)) {
     const primaryId = decodeNodeId(firstKey(obj, /^contextual_?primary_?host$/i, isRecord)?.['id'], 'ContextualUser');
     const cohosts = firstKey(obj, /^co_?hosts$/i, Array.isArray);
@@ -209,7 +209,7 @@ function hosts(docs: unknown[], card: Host | null): ListingHost[] {
     }
     return found;
   }
-  return [];
+  return null;
 }
 
 /** The longest media tour, in the host's order. Hero media is reordered for the header collage. */

@@ -64,9 +64,9 @@ describe('listing parser', () => {
     for (const l of parsed) {
       expect(l.location?.subtitle, l.id).toMatch(/\S/);
       expect(typeof l.location?.verified, l.id).toBe('boolean');
-      expect(l.hosts[0], l.id).toMatchObject({ role: 'primary', id: expect.stringMatching(/^\d+$/) });
+      expect(l.hosts?.[0], l.id).toMatchObject({ role: 'primary', id: expect.stringMatching(/^\d+$/) });
     }
-    expect(parsed.flatMap((l) => l.hosts).filter((h) => h.role === 'cohost' && h.name).length).toBeGreaterThan(0);
+    expect(parsed.flatMap((l) => l.hosts ?? []).filter((h) => h.role === 'cohost' && h.name).length).toBeGreaterThan(0);
   });
 
   it('takes the verified flag from the location, not from the host', () => {
@@ -170,12 +170,12 @@ describe('listing parser', () => {
   });
 
   it('lists only the primary host of a listing without co-hosts', () => {
-    expect(hostsOf((node) => void (node['cohosts'] = [])).map((h) => h.role)).toEqual(['primary']);
+    expect(hostsOf((node) => void (node['cohosts'] = []))!.map((h) => h.role)).toEqual(['primary']);
   });
 
-  it('returns no hosts when the primary host or the co-host list is missing', () => {
-    expect(hostsOf((node) => delete node['cohosts'])).toEqual([]);
-    expect(hostsOf((node) => delete node['contextualPrimaryHost'])).toEqual([]);
+  it('returns null hosts when the primary host or the co-host list is missing', () => {
+    expect(hostsOf((node) => delete node['cohosts'])).toBeNull();
+    expect(hostsOf((node) => delete node['contextualPrimaryHost'])).toBeNull();
   });
 
   it('treats a response with no listing data as something other than a listing', () => {

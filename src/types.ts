@@ -303,9 +303,9 @@ export interface Listing {
   host: Host | null;
   /**
    * Everyone who hosts the listing: the primary host first, then the co-hosts in Airbnb's order.
-   * [] when they could not be read, since every listing has a primary host.
+   * Null when they could not be read; never [], since every listing has a primary host.
    */
-  hosts: ListingHost[];
+  hosts: ListingHost[] | null;
   /** In the host's order; the first is the cover photo. */
   photoUrls: string[];
   /**
