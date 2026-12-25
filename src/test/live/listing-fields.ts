@@ -23,6 +23,8 @@ export const FILLED: Record<string, (l: Listing) => boolean> = {
   roomType: (l) => l.roomType !== null,
   guestCapacity: (l) => l.guestCapacity !== null,
   host: (l) => l.host !== null,
+  // The benchmark's base arm runs this on a library that may not have the field.
+  hosts: (l) => l.hosts?.length > 0,
   photoUrls: (l) => l.photoUrls.length > 0,
   amenities: (l) => l.amenities != null,
   // Airbnb renumbering its amenities would leave the list intact and the names null.

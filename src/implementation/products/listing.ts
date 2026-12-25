@@ -12,7 +12,7 @@ import { asArray, asNumber, asRecord, asString, distinct, isNumber, isRecord, is
 import { PROPERTY_TYPES } from '../../reference.ts';
 import { _AMENITIES } from '../../amenities.ts';
 import type { ListedAmenity } from '../../amenities.ts';
-import type { Host, Listing, ListingAmenity, ListingId, PropertyType, RoomType } from '../../types.ts';
+import type { Host, Listing, ListingAmenity, ListingHost, ListingId, PropertyType, RoomType } from '../../types.ts';
 
 /** Airbnb's roomType text, as the listing page shows it, for each RoomType. */
 export const ROOM_TYPE_TEXT: Record<string, RoomType> = {
@@ -190,6 +190,28 @@ function host(docs: unknown[]): Host | null {
   return { id, name: null, about: null, timeAsHost: null };
 }
 
+/**
+ * The primary host, then the co-hosts, by their ContextualUser ids. One object
+ * holds both, under keys like contextualPrimaryHost and cohosts; without either
+ * key the hosts are unread, so a renamed co-host list does not pass for a
+ * listing without co-hosts. The primary host has no name there, so it comes
+ * from the host card.
+ */
+function hosts(docs: unknown[], card: Host | null): ListingHost[] {
+  for (const obj of objects(docs)) {
+    const primaryId = decodeNodeId(firstKey(obj, /^contextual_?primary_?host$/i, isRecord)?.['id'], 'ContextualUser');
+    const cohosts = firstKey(obj, /^co_?hosts$/i, Array.isArray);
+    if (!primaryId || !cohosts) continue;
+    const found: ListingHost[] = [{ id: primaryId, role: 'primary', name: card?.name ?? null }];
+    for (const user of cohosts.map(asRecord)) {
+      const id = decodeNodeId(user['id'], 'ContextualUser');
+      if (id && !found.some((h) => h.id === id)) found.push({ id, role: 'cohost', name: asString(user['displayFirstName']) });
+    }
+    return found;
+  }
+  return [];
+}
+
 /** The longest media tour, in the host's order. Hero media is reordered for the header collage. */
 function photos(state: unknown): string[] {
   let best: string[] = [];
@@ -289,6 +311,7 @@ export function parseListing(id: ListingId, response: unknown): Listing {
   const bedLine = lines.find((t) => /^\s*\d+\s+beds?\s*$/i.test(t));
   const lineBeds = bedLine ? Number(/\d+/.exec(bedLine)![0]) : null;
   const beds = bedCount ?? lineBeds;
+  const card = host(json);
 
   return {
     id,
@@ -303,7 +326,8 @@ export function parseListing(id: ListingId, response: unknown): Listing {
     bedrooms,
     bathrooms,
     registration: registration(json),
-    host: host(json),
+    host: card,
+    hosts: hosts(json, card),
     photoUrls: photos(json),
     amenities: amenities(id, json),
   };

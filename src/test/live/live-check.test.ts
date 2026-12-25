@@ -362,6 +362,7 @@ const STARTING_FILL: Record<string, number | undefined> = {
   roomType: 0.9,
   guestCapacity: 0.9,
   host: 0.9,
+  hosts: 0.9,
   photoUrls: 0.9,
   amenities: 0.9,
   namedAmenities: 0.9,

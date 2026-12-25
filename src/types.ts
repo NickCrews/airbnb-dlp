@@ -7,6 +7,11 @@ import type { PROPERTY_TYPES, ROOM_TYPES } from './reference.ts';
  * A string rather than a bigint, so results survive JSON.stringify.
  */
 export type ListingId = string;
+/**
+ * A host or co-host: airbnb.com/users/profile/<id>. It identifies the user, not
+ * their role on one listing. A decimal string, like ListingId.
+ */
+export type HostId = string;
 /** 'YYYY-MM-DD', a date at the listing's location. */
 export type IsoDate = string;
 export interface LatLng {
@@ -296,6 +301,11 @@ export interface Listing {
   /** The "Registration Details" text as the host entered it, unparsed. Formats vary by city; some read "Exempt". */
   registration: string | null;
   host: Host | null;
+  /**
+   * Everyone who hosts the listing: the primary host first, then the co-hosts in Airbnb's order.
+   * [] when they could not be read, since every listing has a primary host.
+   */
+  hosts: ListingHost[];
   /** In the host's order; the first is the cover photo. */
   photoUrls: string[];
   /**
@@ -322,13 +332,21 @@ export interface ListingAmenity {
   available: boolean;
 }
 
+/** The primary host's card on the listing page. */
 export interface Host {
-  /** Account id: airbnb.com/users/show/<id>. */
+  /** Account id: airbnb.com/users/show/<id>. Not a HostId: to match hosts across listings, co-hosts included, use Listing.hosts. */
   id: string;
   /** A first name or a business name. */
   name: string | null;
   about: string | null;
   timeAsHost: { years: number; months: number } | null;
+}
+
+export interface ListingHost {
+  id: HostId;
+  role: 'primary' | 'cohost';
+  /** A first name or a business name. */
+  name: string | null;
 }
 
 // ---------------------------------------------------------------- calendar, quote, reviews

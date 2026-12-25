@@ -47,7 +47,7 @@ const { error, incomplete } = await search.outcome();
 | Method | Input | Each item |
 |---|---|---|
 | `search` | queries: an area (bounding box or place) plus filters | a `SearchHit`: the query and a listing card |
-| `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, photos, amenities |
+| `listings` | listing ids | listing-page attributes: location, room and property type, capacity, beds, bedrooms, bathrooms, registration text, host, co-hosts, photos, amenities |
 | `calendars` | listing ids | nightly availability with check-in, check-out and night rules |
 | `priceQuotes` | stays | the price of the stay, or per month for long stays, with typed line items (nights, discounts, fees) |
 | `reviews` | listing ids | each review's date, rating, text, host reply and stay label, newest first, and Airbnb's total |
@@ -57,6 +57,8 @@ Search is complete: each query splits itself by price and by area until no piece
 Search has no room-type filter: Airbnb's own filter ignores some room types, and search cards do not say which a listing is. Filter on `Listing.roomType` from `listings()` instead.
 
 Listing ids are strings, since newer ids are beyond a JavaScript number's precision.
+
+`Listing.hosts` lists the primary host and every co-host, with ids that can be matched across listings. `Listing.host.id` is a different id, the primary host's account id.
 
 ### Prices
 

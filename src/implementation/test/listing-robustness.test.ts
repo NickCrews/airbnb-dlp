@@ -49,7 +49,7 @@ describe('listing parser', () => {
     expect(baseline.location?.verified).toBe(false);
   });
 
-  it('fills the subtitle and verified flag on every recorded listing', () => {
+  it('fills the hosts, subtitle and verified flag on every recorded listing', () => {
     const dir = new URL('../../../fixtures/listings/', import.meta.url);
     const parsed: Listing[] = [];
     for (const name of readdirSync(dir)) {
@@ -64,7 +64,9 @@ describe('listing parser', () => {
     for (const l of parsed) {
       expect(l.location?.subtitle, l.id).toMatch(/\S/);
       expect(typeof l.location?.verified, l.id).toBe('boolean');
+      expect(l.hosts[0], l.id).toMatchObject({ role: 'primary', id: expect.stringMatching(/^\d+$/) });
     }
+    expect(parsed.flatMap((l) => l.hosts).filter((h) => h.role === 'cohost' && h.name).length).toBeGreaterThan(0);
   });
 
   it('takes the verified flag from the location, not from the host', () => {
@@ -144,6 +146,36 @@ describe('listing parser', () => {
     }
     expect(new Set(_AMENITIES.map((a) => a.id)).size).toBe(_AMENITIES.length);
     expect(new Set(_AMENITIES.map((a) => a._queryId)).size).toBe(_AMENITIES.length);
+  });
+
+  /** The recorded listing's hosts, with its node altered. */
+  const hostsOf = (alter: (node: Record<string, unknown>) => void) => {
+    const response = JSON.parse(body);
+    alter(response.data.node);
+    return parseListing(id, response).hosts;
+  };
+  const user = (n: number, name?: string) => ({ __typename: 'ContextualUser', id: btoa(`ContextualUser:${n}`), displayFirstName: name });
+
+  it('lists the primary host, named by the host card, then the co-hosts in order', () => {
+    const found = hostsOf((node) => {
+      node['contextualPrimaryHost'] = user(1);
+      node['cohosts'] = [user(3, 'Ana'), user(2), user(3, 'Ana'), user(1, 'Primary')];
+    });
+    expect(baseline.host?.name).toMatch(/\S/);
+    expect(found).toEqual([
+      { id: '1', role: 'primary', name: baseline.host!.name },
+      { id: '3', role: 'cohost', name: 'Ana' },
+      { id: '2', role: 'cohost', name: null },
+    ]);
+  });
+
+  it('lists only the primary host of a listing without co-hosts', () => {
+    expect(hostsOf((node) => void (node['cohosts'] = [])).map((h) => h.role)).toEqual(['primary']);
+  });
+
+  it('returns no hosts when the primary host or the co-host list is missing', () => {
+    expect(hostsOf((node) => delete node['cohosts'])).toEqual([]);
+    expect(hostsOf((node) => delete node['contextualPrimaryHost'])).toEqual([]);
   });
 
   it('treats a response with no listing data as something other than a listing', () => {
