@@ -14,7 +14,7 @@ describe('price totals', () => {
       { description: 'Special offer', priceString: '-$65.94' },
       { __typename: 'HighlightExplanationLineItem', description: 'Price after discount', priceString: '$308.06' },
     ]);
-    expect(parsePrice(p, 'USD')?.total.amount).toBe(308.06);
+    expect(parsePrice(p, 'USD')).toMatchObject({ per: 'stay', total: { amount: 308.06 } });
   });
   it('treats a price whose lines do not add up to the displayed total as unreadable', () => {
     const p = price('$241', [

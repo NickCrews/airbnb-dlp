@@ -79,6 +79,7 @@ describe('priceQuotes', () => {
     );
     const { items } = await testClient(t).priceQuotes([stay]).all();
     expect(items[0]!.ok && items[0]!.value).toEqual({
+      per: 'stay',
       total: { amount: 321, currency: 'USD' },
       nights: 2,
       items: [

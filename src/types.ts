@@ -194,8 +194,7 @@ export interface SearchQuery {
   area: Area;
   stay?: { checkIn: IsoDate; checkOut: IsoDate };
   guests?: Guests;
-  /** Per night, in the client's currency. */
-  nightlyPrice?: { min?: number; max?: number };
+  price?: PriceFilter;
   minBedrooms?: number;
   minBeds?: number;
   minBathrooms?: number;
@@ -203,6 +202,17 @@ export interface SearchQuery {
   /** Only listings with all of these. */
   amenities?: Amenity[];
   instantBook?: boolean;
+}
+
+/**
+ * A price range in the client's currency. Airbnb filters a `stay` of 28 nights or more by its price
+ * per month, and every other search by the price per night. `per` says which one the numbers mean;
+ * a query whose `per` does not match its stay fails with RequestRejected, without a request.
+ */
+export interface PriceFilter {
+  per: 'night' | 'month';
+  min?: number;
+  max?: number;
 }
 
 /**
@@ -244,7 +254,7 @@ export interface SearchListing {
   badges: string[];
   /**
    * A price quote for this listing. If the search has no date range, Airbnb prices a stay length it
-   * chooses, usually 5 nights; price.nights says how many. Null if the price could not be read.
+   * chooses, usually 5 nights; StayPrice.nights says how many. Null if the price could not be read.
    */
   price: Price | null;
 }
@@ -347,8 +357,14 @@ export interface Stay {
 
 // ---------------------------------------------------------------- price
 
-/** The price of a stay. */
-export interface Price {
+/**
+ * A price as Airbnb quotes it: for the whole stay, or by the month for stays of 28 nights
+ * or more. Check `per` to tell which.
+ */
+export type Price = StayPrice | MonthlyPrice;
+
+export interface StayPrice {
+  per: 'stay';
   /**
    * What the stay costs before taxes: the sum of the items' amounts, so it includes discounts and
    * any fees Airbnb lists separately, such as resort fees.
@@ -357,6 +373,18 @@ export interface Price {
   /** From the nights item. */
   nights: number;
   /** In Airbnb's order. Summary lines such as "Price after discount" are left out. */
+  items: LineItem[];
+}
+
+/**
+ * The price per month of a long stay. Airbnb does not say what the whole stay costs, or how many
+ * nights it counts as a month: the amount for a 30-night stay can differ from that stay's cost.
+ */
+export interface MonthlyPrice {
+  per: 'month';
+  /** What a month costs before taxes: the sum of the items' amounts, so it includes discounts and any listed fees. */
+  perMonth: Money;
+  /** In Airbnb's order, each amount per month. Summary lines such as "Price after discount" are left out. */
   items: LineItem[];
 }
 
@@ -372,6 +400,10 @@ export type LineItem = {
       nights: number;
       /** amount / nights, as Airbnb shows it in rawText. */
       perNight: Money;
+    }
+  | {
+      /** rawText: "Average monthly price", amount: $3,539.02. The base rate of a MonthlyPrice, before discounts. */
+      type: 'month';
     }
   | {
       /** rawText: "Last-minute discount", amount: -$6.45 */
@@ -393,9 +425,9 @@ export type LineItem = {
 
 /**
  * Airbnb's wording for each: "Last-minute discount", "Long stay discount", "Weekly stay discount",
- * "Early booking discount", "Special offer".
+ * "Early booking discount", "Special offer", "Monthly stay discount", "Airbnb monthly stay savings".
  */
-export type DiscountType = 'last-minute' | 'long-stay' | 'weekly' | 'early-booking' | 'special-offer';
+export type DiscountType = 'last-minute' | 'long-stay' | 'weekly' | 'early-booking' | 'special-offer' | 'monthly' | 'airbnb-monthly';
 
 /** Airbnb's wording for each: "Resort fee", "Management fee". */
 export type FeeType = 'resort' | 'management';

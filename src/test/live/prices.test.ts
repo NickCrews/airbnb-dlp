@@ -26,8 +26,14 @@ describe('live check: prices add up', () => {
     expect(priceProblem(price('$241', [['2 nights x $120.50', '$241.00'], ['Cleaning fee', '$80.00']]))).toContain('lines add up to 321.00, displayed total is 241');
   });
   it('flags a price without exactly one nights line', () => {
-    expect(priceProblem(price('$100', []))).toBe('0 nights lines');
-    expect(priceProblem(price('$200', [['1 night x $100.00', '$100.00'], ['1 night x $100.00', '$100.00']]))).toBe('2 nights lines');
+    expect(priceProblem(price('$100', []))).toBe('0 nights lines and 0 monthly lines on a stay price');
+    expect(priceProblem(price('$200', [['1 night x $100.00', '$100.00'], ['1 night x $100.00', '$100.00']]))).toBe('2 nights lines and 0 monthly lines on a stay price');
+  });
+  it('accepts a monthly price only with a monthly line', () => {
+    const lines: [string, string][] = [['Average monthly price', '$3,539.02'], ['Monthly stay discount', '-$944.40']];
+    expect(priceProblem({ ...price('$2,595', lines), displayPriceStyle: 'MONTHLY' })).toBeNull();
+    expect(priceProblem(price('$2,595', lines))).toBe('0 nights lines and 1 monthly lines on a stay price');
+    expect(priceProblem({ ...price('$200', [['2 nights x $100.00', '$200.00']]), displayPriceStyle: 'MONTHLY' })).toBe('1 nights lines and 0 monthly lines on a monthly price');
   });
   it('fails the run with a count, keeping the lines in the detail', () => {
     const body = { data: { results: [price('$863', [['5 nights x $172.60', '$863.00']]), price('$241', [['2 nights x $120.50', '$241.00'], ['Cleaning fee', '$80.00']])] } };

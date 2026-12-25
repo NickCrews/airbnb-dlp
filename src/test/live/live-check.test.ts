@@ -40,8 +40,8 @@ function inBox(box: BBox, lat: number, lng: number): boolean {
   return box.west <= box.east ? lng >= box.west && lng <= box.east : lng >= box.west || lng <= box.east;
 }
 
-/** A card's total per night, or null when it has no price. */
-const perNight = (h: SearchHit): number | null => (h.listing.price ? h.listing.price.total.amount / h.listing.price.nights : null);
+/** About what a price comes to per night, close enough to tell a misparsed one. */
+const perNight = (p: Price): number => (p.per === 'month' ? p.perMonth.amount / 30 : p.total.amount / p.nights);
 
 const pad = (box: BBox, deg: number): BBox => ({ south: box.south - deg, north: box.north + deg, west: box.west - deg, east: box.east + deg });
 const nightlyOutside = (amount: number) => amount < NIGHTLY_USD.min || amount > NIGHTLY_USD.max;
@@ -58,7 +58,7 @@ describe.each([fullArea, ...REFERENCE_AREAS.filter((a) => a !== fullArea)])('sea
 
   it(full ? 'searches the whole area, in at most 43 requests' : 'searches one price band, in at most 9 requests', async () => {
     // Other areas search one price band, enough to reach their minimum count with few requests.
-    const query: SearchQuery = full ? { area: { bbox: area.bbox } } : { area: { bbox: area.bbox }, nightlyPrice: { min: 100, max: 200 } };
+    const query: SearchQuery = full ? { area: { bbox: area.bbox } } : { area: { bbox: area.bbox }, price: { per: 'night', min: 100, max: 200 } };
     const search = await call(`search.${area.id}`, () => client.search([query], { maxRequests: full ? 43 : 9 }));
     hits = search.items;
     hitsByArea.set(area.id, hits);
@@ -84,10 +84,7 @@ describe.each([fullArea, ...REFERENCE_AREAS.filter((a) => a !== fullArea)])('sea
   });
 
   it(`parses nightly prices between $${NIGHTLY_USD.min} and $${NIGHTLY_USD.max}`, () => {
-    const bad = hits.filter((h) => {
-      const n = perNight(h);
-      return n !== null && nightlyOutside(n);
-    });
+    const bad = hits.filter((h) => h.listing.price !== null && nightlyOutside(perNight(h.listing.price)));
     expect(bad.length, 'nightly prices outside the range').toBe(0);
   });
 });
@@ -125,16 +122,17 @@ describe('coverage', () => {
  */
 const FILTERS: { name: string; query: Partial<SearchQuery>; card?: (h: SearchHit) => boolean; page?: (l: Listing) => boolean }[] = [
   {
-    name: 'nightlyPrice',
-    query: { nightlyPrice: { min: 100, max: 110 } },
+    name: 'price',
+    query: { price: { per: 'night', min: 100, max: 110 } },
     // Card totals include listed fees such as resort fees, so the per-night total can sit above the band.
     card: (h) => {
-      const n = perNight(h);
-      return n === null || (n >= 80 && n <= 200);
+      if (h.listing.price === null) return true;
+      const n = perNight(h.listing.price);
+      return n >= 80 && n <= 200;
     },
   },
   // Three-bedroom homes are rare in the cheap band, so this filter uses a higher one.
-  { name: 'minBedrooms', query: { minBedrooms: 3, nightlyPrice: { min: 250, max: 260 } }, page: (l) => l.bedrooms?.count == null || l.bedrooms.count >= 3 },
+  { name: 'minBedrooms', query: { minBedrooms: 3, price: { per: 'night', min: 250, max: 260 } }, page: (l) => l.bedrooms?.count == null || l.bedrooms.count >= 3 },
   { name: 'propertyGroups', query: { propertyGroups: ['apartment'] }, page: (l) => l.propertyType === null || new Set<PropertyType>(['apartment', 'condominium', 'serviced_apartment', 'loft']).has(l.propertyType) },
   // Neither is in Airbnb's filter panel, so this also checks that search filters on amenities the panel lacks.
   { name: 'amenities', query: { amenities: ['dishwasher', 'stove'] }, page: (l) => ['dishwasher', 'stove'].every((id) => l.amenities?.some((a) => a.id === id && a.available)) },
@@ -145,7 +143,7 @@ describe.each(FILTERS)('filter: $name', (filter) => {
   let hits: SearchHit[] = [];
 
   it('returns listings, in at most 3 requests', async () => {
-    const query: SearchQuery = { area: { bbox: dense.bbox }, nightlyPrice: { min: 100, max: 105 }, ...filter.query };
+    const query: SearchQuery = { area: { bbox: dense.bbox }, price: { per: 'night', min: 100, max: 105 }, ...filter.query };
     const search = await call(`filter.${filter.name}`, () => client.search([query], { maxRequests: 3 }));
     hits = search.items;
     expectCompleted([`filter.${filter.name}`, search.outcome]);
@@ -246,11 +244,63 @@ describe('price quotes', () => {
   it(`comes to between $${NIGHTLY_USD.min} and $${NIGHTLY_USD.max} a night`, () => {
     const bad = quotes.flatMap((r) => {
       if (!r.ok) return [];
-      const nights = (Date.parse(r.input.checkOut) - Date.parse(r.input.checkIn)) / 86_400_000;
-      const nightly = r.value.total.amount / nights;
+      const nightly = perNight(r.value);
       return nightlyOutside(nightly) ? [`${r.input.id}: ${nightly.toFixed(2)}`] : [];
     });
     expect(bad, 'quotes outside the range').toEqual([]);
+  });
+});
+
+let monthlyHits: SearchHit[] = [];
+let monthlyQuotes: Result<Stay, Price>[] = [];
+const cardPrices = (hits: SearchHit[]) => hits.flatMap((h) => (h.listing.price ? [h.listing.price] : []));
+
+/** The library takes 28 nights as the shortest stay Airbnb prices by the month, so these search on both sides of it. */
+describe('monthly prices', () => {
+  const checkIn = addDays(today, 60);
+  const checkOut = addDays(checkIn, 28);
+
+  it('searches for a 28-night stay, in at most 3 requests', async () => {
+    const { bbox } = referenceArea('austin-tx');
+    const query: SearchQuery = { area: { bbox }, stay: { checkIn, checkOut }, price: { per: 'month', min: 3000, max: 4500 } };
+    const search = await call('search.monthly', () => client.search([query], { maxRequests: 3 }));
+    monthlyHits = search.items;
+    expectCompleted(['search.monthly', search.outcome]);
+    expect(monthlyHits.length, 'listings found').toBeGreaterThan(0);
+  });
+
+  it('finds 27-night stays by their price per night, in at most 2 requests', async () => {
+    const { bbox } = referenceArea('austin-tx');
+    const query: SearchQuery = { area: { bbox }, stay: { checkIn, checkOut: addDays(checkIn, 27) }, price: { per: 'night', min: 100, max: 105 } };
+    const search = await call('search.27-nights', () => client.search([query], { maxRequests: 2 }));
+    expectCompleted(['search.27-nights', search.outcome]);
+    const prices = cardPrices(search.items);
+    expect(prices.length, 'cards with a price').toBeGreaterThan(0);
+    expect(prices.filter((p) => p.per !== 'stay').length, 'cards priced by the month').toBe(0);
+  });
+
+  it('quotes two of the results, in at most 2 requests', async ({ skip }) => {
+    if (monthlyHits.length === 0) skip('no listings');
+    const stays = monthlyHits.slice(0, 2).map((h) => ({ id: h.listing.id, checkIn, checkOut }));
+    const fetched = await call('priceQuotes.monthly', () => client.priceQuotes(stays, { maxRequests: 2 }));
+    monthlyQuotes = fetched.items;
+    expectCompleted(['priceQuotes.monthly', fetched.outcome]);
+  });
+
+  it('parses a monthly price on at least 90% of cards', ({ skip }) => {
+    if (monthlyHits.length === 0) skip('no listings');
+    expect(share(monthlyHits, (h) => h.listing.price?.per === 'month'), 'share of cards with a monthly price').toBeGreaterThanOrEqual(0.9);
+  });
+
+  it('quotes by the month', ({ skip }) => {
+    // A listing can be booked between the search and the quote.
+    const answered = monthlyQuotes.filter((r) => r.ok || r.error.category !== 'StayUnavailable');
+    if (answered.length === 0) skip('no stay was available');
+    expect(answered.map((r) => (r.ok ? r.value.per : r.error.category))).toEqual(answered.map(() => 'month'));
+  });
+
+  it(`comes to between $${NIGHTLY_USD.min} and $${NIGHTLY_USD.max} a night`, () => {
+    expect([...cardPrices(monthlyHits), ...ok(monthlyQuotes)].filter((p) => nightlyOutside(perNight(p))), 'prices outside the range').toEqual([]);
   });
 });
 
@@ -341,8 +391,9 @@ describe('closed sets', () => {
    */
   it('files each listing field or price line item value we haven’t accounted for as a notice', () => {
     const prices = [
-      ...[...hitsByArea.values()].flat().flatMap((h) => (h.listing.price ? [h.listing.price] : [])),
+      ...cardPrices([...[...hitsByArea.values()].flat(), ...monthlyHits]),
       ...ok(quotes),
+      ...ok(monthlyQuotes),
     ];
     for (const notice of closedSetNotices(listings(), prices)) writeNotice(notice);
   });
@@ -362,7 +413,7 @@ describe('prices', () => {
    * Read straight from the recorded responses rather than the library's
    * output, so it tests Airbnb's data and not the parser.
    */
-  it('every price Airbnb sent has one nights line, and its lines add up to the displayed total', () => {
+  it('every price Airbnb sent has one nights or monthly line, and its lines add up to the displayed amount', () => {
     const failures = checkPricesAddUp(recordings());
     for (const f of failures) if (f.detail) log(`  prices: ${oneLine(f.detail)}`);
     if (failures.length > 0) expect.fail(failures.map((f) => f.message).join('; '));

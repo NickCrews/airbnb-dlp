@@ -26,6 +26,12 @@ describe('price line items', () => {
     expect(named('Early bird discount')).toMatchObject({ type: 'discount', discountType: 'early-booking' });
     expect(named('Special offer')).toMatchObject({ type: 'discount', discountType: 'special-offer', amount: usd(-10) });
   });
+  it('reads the monthly rate and the discounts on it', () => {
+    expect(item('Average monthly price', '$3,539.02')).toEqual({ rawText: 'Average monthly price', amount: usd(3539.02), type: 'month' });
+    const named = (text: string) => item(text, '-$10.00', { __typename: 'DiscountedExplanationLineItem' });
+    expect(named('Monthly stay discount')).toMatchObject({ type: 'discount', discountType: 'monthly' });
+    expect(named('Airbnb monthly stay savings')).toMatchObject({ type: 'discount', discountType: 'airbnb-monthly' });
+  });
   it('keeps a discount with unknown wording as a discount with a null discountType', () => {
     expect(item('Holiday deal', '-$5.00')).toMatchObject({ type: 'discount', discountType: null });
   });
@@ -43,6 +49,24 @@ describe('price line items', () => {
   });
 });
 
+/** A 30-night stay's price. */
+const monthly = () => ({
+  displayPriceStyle: 'MONTHLY',
+  primaryLine: { __typename: 'DiscountedDisplayPriceLine', discountedPrice: '$2,595', originalPrice: '$3,540', qualifier: 'monthly' },
+  explanationData: {
+    priceDetails: [
+      {
+        items: [
+          { __typename: 'DefaultExplanationLineItem', description: 'Average monthly price', priceString: '$3,539.02' },
+          { __typename: 'DiscountedExplanationLineItem', description: 'Monthly stay discount', priceString: '-$861.40' },
+          { __typename: 'DiscountedExplanationLineItem', description: 'Airbnb monthly stay savings', priceString: '-$83.00' },
+        ],
+      },
+      { items: [{ __typename: 'HighlightExplanationLineItem', description: 'Price after discount', priceString: '$2,594.62' }] },
+    ],
+  },
+});
+
 describe('prices', () => {
   it('includes a listed resort fee in the total', () => {
     const p = parsePrice(
@@ -52,8 +76,7 @@ describe('prices', () => {
       },
       'USD',
     );
-    expect(p?.total).toEqual(usd(847.3));
-    expect(p?.nights).toBe(5);
+    expect(p).toMatchObject({ per: 'stay', total: usd(847.3), nights: 5 });
     expect(p?.items.map((i) => i.type)).toEqual(['nights', 'fee']);
   });
   it('totals a discount on a card whose price line does not mark it', () => {
@@ -69,8 +92,24 @@ describe('prices', () => {
       },
       'USD',
     );
-    expect(p?.total).toEqual(usd(862.55));
+    expect(p).toMatchObject({ per: 'stay', total: usd(862.55), nights: 5 });
     expect(p?.items.map((i) => i.type)).toEqual(['nights', 'discount']);
+  });
+  it('gives a monthly price per month, with no total or nights', () => {
+    const p = parsePrice(monthly(), 'USD');
+    expect(p).toMatchObject({ per: 'month', perMonth: usd(2594.62) });
+    expect(p?.items.map((i) => i.type)).toEqual(['month', 'discount', 'discount']);
+    expect(p).not.toHaveProperty('total');
+    expect(p).not.toHaveProperty('nights');
+  });
+  it('is null when the base line does not match the display style', () => {
+    expect(parsePrice({ ...monthly(), displayPriceStyle: 'TOTAL_ONLY' }, 'USD')).toBeNull();
+    const nights = { explanationData: { priceDetails: [{ items: [{ description: '30 nights x $100.00', priceString: '$3,000.00' }] }] } };
+    expect(parsePrice({ ...nights, displayPriceStyle: 'TOTAL_ONLY' }, 'USD')).not.toBeNull();
+    expect(parsePrice({ ...nights, displayPriceStyle: 'MONTHLY' }, 'USD')).toBeNull();
+  });
+  it('is null when monthly lines do not add up to the displayed amount', () => {
+    expect(parsePrice({ ...monthly(), primaryLine: { discountedPrice: '$2,700', qualifier: 'monthly' } }, 'USD')).toBeNull();
   });
   it('is null without exactly one nights line', () => {
     expect(parsePrice({ primaryLine: { price: '$100', qualifier: 'for 1 night' } }, 'USD')).toBeNull();

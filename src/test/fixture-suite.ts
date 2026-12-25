@@ -12,6 +12,7 @@ export type Product = 'search' | 'listings' | 'calendars' | 'priceQuotes' | 'rev
 
 export interface Fixture {
   product: Product;
+  /** A reference area's id, 'missing' for a listing that does not exist, or 'monthly' for stays long enough to be priced by the month. */
   area: string;
   inputs: unknown[];
   recordings: Recording[];
@@ -86,12 +87,12 @@ export async function replayFixture(fixture: Fixture): Promise<{ outcome: Outcom
       }
     }
   }
-  problems.push(...priceProblems(fixture.product, items).map((p) => `${label}: ${p}`));
+  problems.push(...priceProblems(fixture, items).map((p) => `${label}: ${p}`));
   return { outcome, items, problems };
 }
 
-/** Every recorded card has a price, and every price line is one the library can name. */
-function priceProblems(product: Product, items: unknown[]): string[] {
+/** Every recorded card has a price, the monthly fixtures' are by the month, and every price line is one the library can name. */
+function priceProblems({ product, area }: Fixture, items: unknown[]): string[] {
   const prices: Price[] = [];
   const problems: string[] = [];
   if (product === 'search') {
@@ -100,6 +101,11 @@ function priceProblems(product: Product, items: unknown[]): string[] {
     for (const h of items as SearchHit[]) if (h.listing.price) prices.push(h.listing.price);
   } else if (product === 'priceQuotes') {
     for (const r of items as Result<unknown, Price>[]) if (r.ok) prices.push(r.value);
+  }
+  if (area === 'monthly') {
+    if (prices.length === 0) problems.push('no prices');
+    const byStay = prices.filter((p) => p.per !== 'month').length;
+    if (byStay > 0) problems.push(`${byStay} prices are not by the month`);
   }
   const unnamed = new Set<string>();
   for (const i of prices.flatMap((p) => p.items)) {

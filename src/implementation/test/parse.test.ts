@@ -59,6 +59,7 @@ describe('search card', () => {
       reviewCount: 1050,
       badges: ['GUEST_FAVORITE'],
       price: {
+        per: 'stay',
         total: { amount: 936, currency: 'USD' },
         nights: 5,
         items: [{ rawText: '5 nights x $187.20', amount: { amount: 936, currency: 'USD' }, type: 'nights', nights: 5, perNight: { amount: 187.2, currency: 'USD' } }],
