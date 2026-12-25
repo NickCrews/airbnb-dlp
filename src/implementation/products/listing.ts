@@ -12,7 +12,7 @@ import { asArray, asNumber, asRecord, asString, distinct, isNumber, isRecord, is
 import { PROPERTY_TYPES } from '../../reference.ts';
 import { _AMENITIES } from '../../amenities.ts';
 import type { ListedAmenity } from '../../amenities.ts';
-import type { Host, Listing, ListingAmenity, ListingId, PropertyType, RoomType } from '../../types.ts';
+import type { Cohost, Host, Listing, ListingAmenity, ListingId, PropertyType, RoomType } from '../../types.ts';
 
 /** Airbnb's roomType text, as the listing page shows it, for each RoomType. */
 export const ROOM_TYPE_TEXT: Record<string, RoomType> = {
@@ -149,8 +149,8 @@ function htmlToText(html: string): string {
 
 const TIME_AS_HOST_KEY = /^time_?as_?host$/i;
 
-/** The primary host's account id: the response's one DemandUser id. */
-function hostId(docs: unknown[]): string | null {
+/** The primary host's account id: the response's one DemandUser id. Only the host card is matched on it. */
+function accountId(docs: unknown[]): string | null {
   const ids = new Set<string>();
   for (const obj of objects(docs)) {
     for (const value of Object.values(obj)) {
@@ -165,20 +165,18 @@ function hostId(docs: unknown[]): string | null {
  * The host card: the one object with a timeAsHost key, beside the bio. A card
  * naming another account than the page's host is ignored.
  */
-function host(docs: unknown[]): Host | null {
-  const id = hostId(docs);
-  if (!id) return null;
-  for (const obj of objects(docs)) {
+function hostCard(docs: unknown[]): Omit<Host, 'id'> {
+  const account = accountId(docs);
+  for (const obj of account ? objects(docs) : []) {
     for (const card of Object.values(obj)) {
       if (!isRecord(card) || !Object.keys(card).some((k) => TIME_AS_HOST_KEY.test(k))) continue;
       const cardId = decodeNodeId(firstKey(card, /^user_?id$/i, isString), 'DemandUser');
-      if (cardId !== id) continue;
+      if (cardId !== account) continue;
       const time = asRecord(firstKey(card, TIME_AS_HOST_KEY, isRecord));
       const years = asNumber(time['years']);
       const months = asNumber(time['months']);
       const about = obj['about'];
       return {
-        id,
         name: asString(card['name']),
         about: isRecord(about)
           ? (asString(about['source']) ?? asString(about['localizedString']) ?? asString(about['localizedStringWithTranslationPreference']))
@@ -187,7 +185,29 @@ function host(docs: unknown[]): Host | null {
       };
     }
   }
-  return { id, name: null, about: null, timeAsHost: null };
+  return { name: null, about: null, timeAsHost: null };
+}
+
+/**
+ * The primary host and the co-hosts, by their ContextualUser ids. One object
+ * holds both, under keys like contextualPrimaryHost and cohosts. Every listing
+ * has a primary host and a co-host list, if an empty one, so a response where
+ * either can't be read has changed shape.
+ */
+function hostFields(docs: unknown[]): Pick<Listing, 'host' | 'cohosts'> {
+  for (const obj of objects(docs)) {
+    const id = decodeNodeId(firstKey(obj, /^contextual_?primary_?host$/i, isRecord)?.['id'], 'ContextualUser');
+    const users = firstKey(obj, /^co_?hosts$/i, Array.isArray);
+    if (!id || !users) continue;
+    const cohosts: Cohost[] = [];
+    for (const user of users.map(asRecord)) {
+      const cohostId = decodeNodeId(user['id'], 'ContextualUser');
+      if (!cohostId) throw new ShapeError('listing response has a co-host without an id');
+      if (cohostId !== id && !cohosts.some((c) => c.id === cohostId)) cohosts.push({ id: cohostId, name: asString(user['displayFirstName']) });
+    }
+    return { host: { id, ...hostCard(docs) }, cohosts };
+  }
+  throw new ShapeError('listing response has no primary host and co-host list');
 }
 
 /** The longest media tour, in the host's order. Hero media is reordered for the header collage. */
@@ -225,7 +245,10 @@ function amenityCode(listingId: ListingId, rawId: string): string {
 /** A key like seeAllAmenitiesGroups; the preview groups beside it repeat only the first few. */
 const AMENITY_GROUPS_KEY = /^(?!.*preview).*amenit.*groups$/i;
 
-/** The longest amenity list; null when there is none, or when it has groups but nothing in them reads as an amenity. */
+/**
+ * The longest amenity list; null when there is none, or when it has groups but nothing in them reads as an amenity.
+ * For a few listings Airbnb sends null on some requests and the list on others, so its absence is not an error.
+ */
 function amenities(id: ListingId, docs: unknown[]): ListingAmenity[] | null {
   let best: ListingAmenity[] | null = null;
   for (const obj of objects(docs)) {
@@ -261,6 +284,17 @@ function pickLine<T extends { count: number | null }>(lines: string[], match: Re
   return candidates.find((c) => c.count !== null) ?? candidates[0] ?? null;
 }
 
+/** The most guests Airbnb's page names; above it the page says "16+ guests". */
+const DISPLAYED_CAPACITY_MAX = 16;
+
+/** The guest capacity. For a larger home the response has both its real capacity and the 16 the page displays. */
+function capacity(docs: unknown[]): number | null {
+  const values = distinct(docs, 'personCapacity', isNumber);
+  if (values.length === 1) return values[0]!;
+  const real = values.filter((n) => n !== DISPLAYED_CAPACITY_MAX);
+  return real.length === 1 && real[0]! > DISPLAYED_CAPACITY_MAX ? real[0]! : null;
+}
+
 /** A listing from a StaysPdpSections response. */
 export function parseListing(id: ListingId, response: unknown): Listing {
   const json = [response];
@@ -269,19 +303,19 @@ export function parseListing(id: ListingId, response: unknown): Listing {
   const location = findLocation(json);
   const lat = location?.lat ?? null;
   const lng = location?.lng ?? null;
-  const exact = location?.exact ?? null;
 
   const roomTypes = distinct(json, 'roomType', isString);
   const roomTypeText = roomTypes.length === 1 ? roomTypes[0]! : (roomTypes.find((t) => t in ROOM_TYPE_TEXT) ?? null);
   const propertyTypeText = only(json, 'propertyType', (v): v is string => typeof v === 'string' && /^[A-Z][A-Z_]*$/.test(v));
-  const guestCapacity = only(json, 'personCapacity', isNumber);
+  const guestCapacity = capacity(json);
   const bedCount = only(json, 'bedCount', isNumber);
 
   if (lat === null && roomTypeText === null && guestCapacity === null) {
     // Nothing in the response reads as a listing: Airbnb served something else.
     throw new MarkerMissingError('listing response has none of the listing data');
   }
-  if (lat === null || lng === null) throw new ShapeError('listing response has no coordinate');
+  if (!location || lat === null || lng === null) throw new ShapeError('listing response has no coordinate');
+  if (guestCapacity === null) throw new ShapeError('listing response has no single guest capacity');
 
   const lines = [...overviewItems(json), ...sharingTitleItems(json)];
   const bedrooms = pickLine(lines, /\bbedrooms?\b|^\s*studio\s*$/i, (t) => ({ count: parseBedrooms(t) }));
@@ -292,8 +326,8 @@ export function parseListing(id: ListingId, response: unknown): Listing {
 
   return {
     id,
-    location: { lat, lng, exact, verified: location?.verified ?? null, subtitle: location?.subtitle ?? null },
-    address: location?.address ?? null,
+    location: { lat, lng, exact: location.exact, verified: location.verified, subtitle: location.subtitle },
+    address: location.address,
     roomType: roomTypeText ? (ROOM_TYPE_TEXT[roomTypeText] ?? null) : null,
     roomTypeText,
     propertyType: propertyTypeText === null ? null : toPropertyType(propertyTypeText),
@@ -303,7 +337,7 @@ export function parseListing(id: ListingId, response: unknown): Listing {
     bedrooms,
     bathrooms,
     registration: registration(json),
-    host: host(json),
+    ...hostFields(json),
     photoUrls: photos(json),
     amenities: amenities(id, json),
   };

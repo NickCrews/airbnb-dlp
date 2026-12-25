@@ -17,12 +17,11 @@ export function sampleShare(listings: Listing[], has: (l: Listing) => boolean): 
 /** Campsites, tents and RVs have no bedroom line on Airbnb. */
 export const OUTDOOR_TYPES = new Set<PropertyType>(['campsite', 'tent', 'rv']);
 
-/** Whether each field the fill rates track has a value. */
+/** Whether each field the fill rates track has a value. A field Listing requires is not here: without it the listing fails to parse. */
 export const FILLED: Record<string, (l: Listing) => boolean> = {
-  location: (l) => l.location !== null,
   roomType: (l) => l.roomType !== null,
-  guestCapacity: (l) => l.guestCapacity !== null,
-  host: (l) => l.host !== null,
+  // From the host card, which can go missing without the host's id.
+  hostName: (l) => l.host?.name != null,
   photoUrls: (l) => l.photoUrls.length > 0,
   amenities: (l) => l.amenities != null,
   // Airbnb renumbering its amenities would leave the list intact and the names null.

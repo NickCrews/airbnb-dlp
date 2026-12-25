@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { _AMENITIES } from '../../amenities.ts';
 import { isMissingListing, parseListing } from '../products/listing.ts';
 import type { Listing } from '../../types.ts';
-import { MarkerMissingError } from '../parse-errors.ts';
+import { MarkerMissingError, ShapeError } from '../parse-errors.ts';
 
 const fixture = JSON.parse(gunzipSync(readFileSync(new URL('../../../fixtures/listings/anchorage-ak.json.gz', import.meta.url))).toString());
 const body = (fixture.recordings as { request: { url: string }; response: { body: string } }[]).find((r) =>
@@ -21,13 +21,13 @@ const baseline = parse(body);
 
 describe('listing parser', () => {
   it('reads every field from the recorded response', () => {
-    expect(baseline.location).not.toBeNull();
     expect(baseline.roomType).not.toBeNull();
     expect(baseline.roomTypeText).not.toBeNull();
     expect(baseline.propertyType).not.toBeNull();
     expect(baseline.propertyTypeText).not.toBeNull();
-    expect(baseline.guestCapacity).not.toBeNull();
-    expect(baseline.host?.timeAsHost).not.toBeNull();
+    expect(baseline.guestCapacity).toBeGreaterThan(0);
+    expect(baseline.amenities!.length).toBeGreaterThan(0);
+    expect(baseline.host.timeAsHost).not.toBeNull();
     expect(baseline.photoUrls.length).toBeGreaterThan(0);
   });
 
@@ -45,11 +45,11 @@ describe('listing parser', () => {
   });
 
   it('reads the location subtitle and verified flag', () => {
-    expect(baseline.location?.subtitle).toBe('Anchorage, Alaska, United States');
-    expect(baseline.location?.verified).toBe(false);
+    expect(baseline.location.subtitle).toBe('Anchorage, Alaska, United States');
+    expect(baseline.location.verified).toBe(false);
   });
 
-  it('fills the subtitle and verified flag on every recorded listing', () => {
+  it('fills the hosts, subtitle and verified flag on every recorded listing', () => {
     const dir = new URL('../../../fixtures/listings/', import.meta.url);
     const parsed: Listing[] = [];
     for (const name of readdirSync(dir)) {
@@ -62,14 +62,17 @@ describe('listing parser', () => {
     }
     expect(parsed.length).toBeGreaterThanOrEqual(8);
     for (const l of parsed) {
-      expect(l.location?.subtitle, l.id).toMatch(/\S/);
-      expect(typeof l.location?.verified, l.id).toBe('boolean');
+      expect(l.location.subtitle, l.id).toMatch(/\S/);
+      expect(typeof l.location.verified, l.id).toBe('boolean');
+      expect(l.host.id, l.id).toMatch(/^\d+$/);
+      expect(l.host.name, l.id).toMatch(/\S/);
     }
+    expect(parsed.flatMap((l) => l.cohosts).filter((c) => c.name).length).toBeGreaterThan(0);
   });
 
   it('takes the verified flag from the location, not from the host', () => {
     const changed = parse(body.replace(/("verificationDetails":\{[^{}]*"isVerified":)false/, '$1true'));
-    expect(changed.location?.verified).toBe(true);
+    expect(changed.location.verified).toBe(true);
     expect(changed.host).toEqual(baseline.host);
   });
 
@@ -144,6 +147,52 @@ describe('listing parser', () => {
     }
     expect(new Set(_AMENITIES.map((a) => a.id)).size).toBe(_AMENITIES.length);
     expect(new Set(_AMENITIES.map((a) => a._queryId)).size).toBe(_AMENITIES.length);
+  });
+
+  /** The recorded listing with its node altered. */
+  const altered = (alter: (node: Record<string, unknown>) => void) => {
+    const response = JSON.parse(body);
+    alter(response.data.node);
+    return parseListing(id, response);
+  };
+  const user = (n: number, name?: string) => ({ __typename: 'ContextualUser', id: btoa(`ContextualUser:${n}`), displayFirstName: name });
+
+  it('reads the primary host, named by the host card, and the other co-hosts in order', () => {
+    const { host, cohosts } = altered((node) => {
+      node['contextualPrimaryHost'] = user(1);
+      node['cohosts'] = [user(3, 'Ana'), user(2), user(3, 'Ana'), user(1, 'Primary')];
+    });
+    expect(baseline.host.name).toMatch(/\S/);
+    expect(host).toEqual({ ...baseline.host, id: '1' });
+    expect(cohosts).toEqual([{ id: '3', name: 'Ana' }, { id: '2', name: null }]);
+  });
+
+  it('returns no co-hosts for a listing without any', () => {
+    expect(altered((node) => void (node['cohosts'] = [])).cohosts).toEqual([]);
+  });
+
+  it('rejects a response whose primary host, co-host list or co-host id is missing', () => {
+    expect(() => altered((node) => delete node['contextualPrimaryHost'])).toThrow(ShapeError);
+    expect(() => altered((node) => delete node['cohosts'])).toThrow(ShapeError);
+    expect(() => altered((node) => void (node['cohosts'] = [{ displayFirstName: 'Ana' }]))).toThrow(ShapeError);
+  });
+
+  it('reads the real capacity of a home shown as 16+ guests, and rejects any other disagreement', () => {
+    /** The recorded listing with one capacity on its node and another everywhere else. */
+    const withCapacities = (real: number, displayed: number) => {
+      const response = JSON.parse(body.replace(/"personCapacity":\d+/g, `"personCapacity":${displayed}`));
+      response.data.node.personCapacity = real;
+      return () => parseListing(id, response).guestCapacity;
+    };
+    expect(withCapacities(22, 16)()).toBe(22);
+    expect(withCapacities(16, 16)()).toBe(16);
+    expect(withCapacities(4, 16)).toThrow(ShapeError);
+    expect(withCapacities(22, 4)).toThrow(ShapeError);
+  });
+
+  it('rejects a response without a guest capacity or a coordinate', () => {
+    expect(() => parse(body.replaceAll('"personCapacity"', '"maxGuests"'))).toThrow(ShapeError);
+    expect(() => parse(body.replaceAll('"isExactLocation"', '"locationPrecision"'))).toThrow(ShapeError);
   });
 
   it('treats a response with no listing data as something other than a listing', () => {

@@ -7,6 +7,11 @@ import type { PROPERTY_TYPES, ROOM_TYPES } from './reference.ts';
  * A string rather than a bigint, so results survive JSON.stringify.
  */
 export type ListingId = string;
+/**
+ * A host or co-host: airbnb.com/users/profile/<id>. It identifies the user, not
+ * their role on one listing. A decimal string, like ListingId.
+ */
+export type HostId = string;
 /** 'YYYY-MM-DD', a date at the listing's location. */
 export type IsoDate = string;
 export interface LatLng {
@@ -260,15 +265,20 @@ export interface SearchListing {
 
 // ---------------------------------------------------------------- listing
 
+/**
+ * A listing page's details. Airbnb sends the non-nullable location, guest
+ * capacity and hosts for every listing, so when one of them can't be read the
+ * listing is a ResponseChanged error.
+ */
 export interface Listing {
   id: ListingId;
-  location: (LatLng & {
+  location: LatLng & {
     exact: boolean | null;
     /** Whether Airbnb has verified the location. */
     verified: boolean | null;
     /** A description of the area, e.g. "Anchorage, Alaska, United States". */
     subtitle: string | null;
-  }) | null;
+  };
   /** Set only when the host publishes a street address. */
   address: string | null;
   /** From Airbnb's roomType value; null when Airbnb sends none, or a value we haven't accounted for. */
@@ -279,7 +289,8 @@ export interface Listing {
   propertyType: PropertyType | null;
   /** Airbnb's propertyType value as sent, e.g. "TINY_HOUSE"; null when Airbnb sends none. */
   propertyTypeText: string | null;
-  guestCapacity: number | null;
+  /** The real capacity, also for homes the page shows as "16+ guests". */
+  guestCapacity: number;
   /** Airbnb's bed count, as it reports it: a bunk bed counts as 2, and 0 can mean the host entered none. */
   beds: number | null;
   /**
@@ -295,11 +306,15 @@ export interface Listing {
   bathrooms: { count: number | null; access: 'private' | 'dedicated' | 'shared' | null; text: string } | null;
   /** The "Registration Details" text as the host entered it, unparsed. Formats vary by city; some read "Exempt". */
   registration: string | null;
-  host: Host | null;
+  /** The primary host. */
+  host: Host;
+  /** In Airbnb's order; [] when the listing has none. */
+  cohosts: Cohost[];
   /** In the host's order; the first is the cover photo. */
   photoUrls: string[];
   /**
-   * Every amenity on the listing page, in its order. Null when they could not be read; [] when the page lists none.
+   * Every amenity on the listing page, in its order; [] when the page lists none. Null when they could not be read:
+   * for a few listings Airbnb leaves them out of some responses, and fetching the listing again can return them.
    * Airbnb marks only some missing amenities as not included, so one that is not here is unknown, not absent.
    */
   amenities: ListingAmenity[] | null;
@@ -322,11 +337,15 @@ export interface ListingAmenity {
   available: boolean;
 }
 
-export interface Host {
-  /** Account id: airbnb.com/users/show/<id>. */
-  id: string;
+/** A user who helps the primary host run the listing. The page gives no bio or time as host for them. */
+export interface Cohost {
+  id: HostId;
   /** A first name or a business name. */
   name: string | null;
+}
+
+/** The primary host, with the details on their card on the listing page. */
+export interface Host extends Cohost {
   about: string | null;
   timeAsHost: { years: number; months: number } | null;
 }
