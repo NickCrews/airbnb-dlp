@@ -22,6 +22,7 @@ export const FILLED: Record<string, (l: Listing) => boolean> = {
   roomType: (l) => l.roomType !== null,
   // From the host card, which can go missing without the host's id.
   hostName: (l) => l.host?.name != null,
+  accountId: (l) => l.host?.accountId != null,
   photoUrls: (l) => l.photoUrls.length > 0,
   amenities: (l) => l.amenities != null,
   // Airbnb renumbering its amenities would leave the list intact and the names null.

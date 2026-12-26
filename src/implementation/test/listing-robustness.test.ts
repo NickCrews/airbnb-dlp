@@ -65,6 +65,8 @@ describe('listing parser', () => {
       expect(l.location.subtitle, l.id).toMatch(/\S/);
       expect(typeof l.location.verified, l.id).toBe('boolean');
       expect(l.host.id, l.id).toMatch(/^\d+$/);
+      expect(l.host.accountId, l.id).toMatch(/^\d+$/);
+      expect(l.host.accountId, l.id).not.toBe(l.host.id);
       expect(l.host.name, l.id).toMatch(/\S/);
     }
     expect(parsed.flatMap((l) => l.cohosts).filter((c) => c.name).length).toBeGreaterThan(0);
@@ -165,6 +167,11 @@ describe('listing parser', () => {
     expect(baseline.host.name).toMatch(/\S/);
     expect(host).toEqual({ ...baseline.host, id: '1' });
     expect(cohosts).toEqual([{ id: '3', name: 'Ana' }, { id: '2', name: null }]);
+  });
+
+  it('returns no account id when the response names several accounts', () => {
+    const { host } = altered((node) => void (node['other'] = { userId: btoa('DemandUser:1') }));
+    expect(host).toEqual({ id: baseline.host.id, accountId: null, name: null, about: null, timeAsHost: null });
   });
 
   it('returns no co-hosts for a listing without any', () => {

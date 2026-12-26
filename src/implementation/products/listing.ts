@@ -149,7 +149,7 @@ function htmlToText(html: string): string {
 
 const TIME_AS_HOST_KEY = /^time_?as_?host$/i;
 
-/** The primary host's account id: the response's one DemandUser id. Only the host card is matched on it. */
+/** The primary host's account id: the response's one DemandUser id, which the host card also names. */
 function accountId(docs: unknown[]): string | null {
   const ids = new Set<string>();
   for (const obj of objects(docs)) {
@@ -165,8 +165,7 @@ function accountId(docs: unknown[]): string | null {
  * The host card: the one object with a timeAsHost key, beside the bio. A card
  * naming another account than the page's host is ignored.
  */
-function hostCard(docs: unknown[]): Omit<Host, 'id'> {
-  const account = accountId(docs);
+function hostCard(docs: unknown[], account: string | null): Omit<Host, 'id' | 'accountId'> {
   for (const obj of account ? objects(docs) : []) {
     for (const card of Object.values(obj)) {
       if (!isRecord(card) || !Object.keys(card).some((k) => TIME_AS_HOST_KEY.test(k))) continue;
@@ -205,7 +204,8 @@ function hostFields(docs: unknown[]): Pick<Listing, 'host' | 'cohosts'> {
       if (!cohostId) throw new ShapeError('listing response has a co-host without an id');
       if (cohostId !== id && !cohosts.some((c) => c.id === cohostId)) cohosts.push({ id: cohostId, name: asString(user['displayFirstName']) });
     }
-    return { host: { id, ...hostCard(docs) }, cohosts };
+    const account = accountId(docs);
+    return { host: { id, accountId: account, ...hostCard(docs, account) }, cohosts };
   }
   throw new ShapeError('listing response has no primary host and co-host list');
 }
