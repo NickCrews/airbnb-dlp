@@ -16,6 +16,7 @@ export const PROPERTY_TYPES = [
   'bungalow',
   'cabin',
   'campsite',
+  'casa_particular',
   'chalet',
   'condominium',
   'cottage',
