@@ -346,6 +346,11 @@ export interface Cohost {
 
 /** The primary host, with the details on their card on the listing page. */
 export interface Host extends Cohost {
+  /**
+   * Their account id: airbnb.com/users/show/<accountId>. A different number from `id`, which is the one to
+   * match with co-hosts: Airbnb gives no account id for them. Null when it can't be read.
+   */
+  accountId: string | null;
   about: string | null;
   timeAsHost: { years: number; months: number } | null;
 }
